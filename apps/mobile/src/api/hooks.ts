@@ -1,19 +1,13 @@
-import type {
-  Account, CardSummary, Investment, MonthSummary, NewManualTransaction, RecurringExpense, SavingsMonth,
-  SyncResult, Transaction, TransactionPatch,
-} from "@meus-gastos/shared";
+/**
+ * Hooks de dados das telas. Mesmos nomes de quando havia API: agora leem o banco do celular
+ * pelo nucleo (@meus-gastos/core), sem rede. So a sync fala com a Pluggy.
+ */
+import type { NewManualTransaction, TransactionPatch } from "@meus-gastos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch } from "./client";
-import { useSettings } from "./settings";
-
-function useApi() {
-  const { settings } = useSettings();
-  return {
-    enabled: settings !== null,
-    get: <T,>(path: string) => apiFetch<T>(settings!, path),
-    send: <T,>(method: string, path: string, body?: unknown) => apiFetch<T>(settings!, path, { method, body }),
-  };
-}
+import { useState } from "react";
+import { Alert } from "react-native";
+import { pluggyClient, useData } from "../data/store";
+import type { PluggySettings } from "./settings";
 
 export function currentMonth(): string {
   const d = new Date();
@@ -21,41 +15,30 @@ export function currentMonth(): string {
 }
 
 export function useAccounts() {
-  const api = useApi();
-  return useQuery({ queryKey: ["accounts"], queryFn: () => api.get<Account[]>("/api/accounts"), enabled: api.enabled });
+  const { svc } = useData();
+  return useQuery({ queryKey: ["accounts"], queryFn: async () => svc.accounts() });
 }
 
 export function useCards() {
-  const api = useApi();
-  return useQuery({ queryKey: ["cards"], queryFn: () => api.get<CardSummary[]>("/api/cards"), enabled: api.enabled });
+  const { svc } = useData();
+  return useQuery({ queryKey: ["cards"], queryFn: async () => svc.cards() });
 }
 
 export function useInvestments() {
-  const api = useApi();
-  return useQuery({ queryKey: ["investments"], queryFn: () => api.get<Investment[]>("/api/investments"), enabled: api.enabled });
+  const { svc } = useData();
+  return useQuery({ queryKey: ["investments"], queryFn: async () => svc.investments() });
 }
 
 export function useSummary(month = currentMonth()) {
-  const api = useApi();
-  return useQuery({
-    queryKey: ["summary", month],
-    queryFn: () => api.get<MonthSummary>(`/api/summary?month=${month}`),
-    enabled: api.enabled,
-  });
+  const { svc } = useData();
+  return useQuery({ queryKey: ["summary", month], queryFn: async () => svc.summary(month) });
 }
 
 export type TxFilter = { accountId?: string; from?: string; to?: string; limit?: number };
 
 export function useTransactions(filter: TxFilter = {}) {
-  const api = useApi();
-  const qs = new URLSearchParams(
-    Object.entries(filter).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]),
-  ).toString();
-  return useQuery({
-    queryKey: ["transactions", filter],
-    queryFn: () => api.get<Transaction[]>(`/api/transactions${qs ? `?${qs}` : ""}`),
-    enabled: api.enabled,
-  });
+  const { svc } = useData();
+  return useQuery({ queryKey: ["transactions", filter], queryFn: async () => svc.transactions(filter) });
 }
 
 /** Depois de qualquer alteracao, recarrega tudo que depende das transacoes. */
@@ -65,84 +48,90 @@ function useInvalidateAll() {
 }
 
 export function useCreateManual() {
-  const api = useApi();
+  const { svc } = useData();
   const invalidate = useInvalidateAll();
-  return useMutation({
-    mutationFn: (body: NewManualTransaction) => api.send<Transaction>("POST", "/api/manual-transactions", body),
-    onSuccess: invalidate,
-  });
+  return useMutation({ mutationFn: async (body: NewManualTransaction) => svc.createManual(body), onSuccess: invalidate });
 }
 
 export function useDeleteManual() {
-  const api = useApi();
+  const { svc } = useData();
   const invalidate = useInvalidateAll();
-  return useMutation({
-    mutationFn: (id: string) => api.send<void>("DELETE", `/api/manual-transactions/${encodeURIComponent(id)}`),
-    onSuccess: invalidate,
-  });
+  return useMutation({ mutationFn: async (id: string) => svc.deleteManual(id), onSuccess: invalidate });
 }
 
 export function useSync() {
-  const api = useApi();
-  const invalidate = useInvalidateAll();
-  return useMutation({
-    mutationFn: () => api.send<SyncResult>("POST", "/api/sync"),
-    onSuccess: invalidate,
-  });
+  const { runSync } = useData();
+  return useMutation({ mutationFn: () => runSync() });
 }
 
 export function useTransaction(id: string) {
-  const api = useApi();
-  return useQuery({
-    queryKey: ["transaction", id],
-    queryFn: () => api.get<Transaction>(`/api/transactions/${encodeURIComponent(id)}`),
-    enabled: api.enabled,
-  });
+  const { svc } = useData();
+  return useQuery({ queryKey: ["transaction", id], queryFn: async () => svc.transaction(id) });
 }
 
 export function useSimilarCount(id: string) {
-  const api = useApi();
-  return useQuery({
-    queryKey: ["similar", id],
-    queryFn: () => api.get<{ count: number }>(`/api/transactions/${encodeURIComponent(id)}/similar`),
-    enabled: api.enabled,
-  });
+  const { svc } = useData();
+  return useQuery({ queryKey: ["similar", id], queryFn: async () => ({ count: svc.similarCount(id) }) });
 }
 
 export function usePatchTransaction() {
-  const api = useApi();
+  const { svc } = useData();
   const invalidate = useInvalidateAll();
   return useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: TransactionPatch }) =>
-      api.send<Transaction>("PATCH", `/api/transactions/${encodeURIComponent(id)}`, patch),
+    mutationFn: async ({ id, patch }: { id: string; patch: TransactionPatch }) => svc.patchTransaction(id, patch),
     onSuccess: invalidate,
   });
 }
 
 export function useSavings(months = 12) {
-  const api = useApi();
-  return useQuery({
-    queryKey: ["savings", months],
-    queryFn: () => api.get<SavingsMonth[]>(`/api/savings?months=${months}`),
-    enabled: api.enabled,
-  });
+  const { svc } = useData();
+  return useQuery({ queryKey: ["savings", months], queryFn: async () => svc.savings(months) });
 }
 
 export function useRecurring() {
-  const api = useApi();
-  return useQuery({ queryKey: ["recurring"], queryFn: () => api.get<RecurringExpense[]>("/api/recurring"), enabled: api.enabled });
+  const { svc } = useData();
+  return useQuery({ queryKey: ["recurring"], queryFn: async () => svc.recurring() });
 }
 
 export function useSetGoal() {
-  const api = useApi();
+  const { svc } = useData();
   const invalidate = useInvalidateAll();
-  return useMutation({
-    mutationFn: (monthly: number) => api.send<{ monthly: number }>("PUT", "/api/goal", { monthly }),
-    onSuccess: invalidate,
-  });
+  return useMutation({ mutationFn: async (monthly: number) => ({ monthly: svc.setGoal(monthly) }), onSuccess: invalidate });
 }
 
-/** Testa endereco + token antes de salvar. */
-export async function testConnection(url: string, token: string): Promise<void> {
-  await apiFetch<unknown>({ url, token }, "/api/accounts");
+/**
+ * Puxar para atualizar: sincroniza com a Pluggy (se configurada) e recarrega a tela.
+ * Sem internet, avisa e mostra o que ja esta no celular.
+ */
+export function useRefresh() {
+  const { svc, runSync } = useData();
+  const qc = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      if (svc.canSync) await runSync();
+      else await qc.invalidateQueries();
+    } catch (e) {
+      Alert.alert("Nao atualizou", e instanceof Error ? e.message : String(e));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+  return { refreshing, refresh: () => void refresh() };
+}
+
+/** Testa as credenciais e as conexoes antes de salvar. */
+export async function testPluggy(s: PluggySettings): Promise<void> {
+  const client = pluggyClient(s);
+  for (const id of s.itemIds) {
+    try {
+      await client.getItem(id);
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      if (status === 401 || status === 403) throw new Error("Client ID ou Secret recusados pela Pluggy.");
+      if (status === 404) throw new Error(`Conexao nao encontrada: ${id.slice(0, 8)}...`);
+      throw e;
+    }
+  }
 }

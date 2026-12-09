@@ -18,7 +18,9 @@
           "cameraPermission": "A camera e usada so para ler o QR code de configuracao exibido no seu PC.",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-sqlite",
+      "expo-sharing"
     ],
     "scheme": "meusgastos"
   }

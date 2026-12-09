@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useAccounts, useCards, useInvestments, useSummary, useTransactions } from "../../src/api/hooks";
+import { useAccounts, useCards, useInvestments, useSummary, useTransactions, useRefresh } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { DonutChart, toSlices } from "../../src/components/DonutChart";
@@ -21,8 +21,7 @@ export default function Inicio() {
   const cardSummaries = useCards();
 
   const queries = [summary, accounts, investments, recent, cardSummaries];
-  const refreshing = queries.some((q) => q.isRefetching);
-  const refresh = () => queries.forEach((q) => void q.refetch());
+  const { refreshing, refresh } = useRefresh();
   const settingsButton = (
     <Pressable onPress={() => router.push("/config")} hitSlop={10}>
       <Ionicons name="settings-outline" size={24} color={colors.textMuted} />

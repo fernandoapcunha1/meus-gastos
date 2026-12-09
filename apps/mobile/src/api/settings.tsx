@@ -1,52 +1,61 @@
 /**
- * Endereco da API e token, guardados no armazenamento seguro do Android (expo-secure-store).
- * Nunca ficam no codigo nem no repositorio.
+ * Credenciais da Pluggy (client id/secret e as conexoes), guardadas no armazenamento seguro
+ * do Android (expo-secure-store). Nunca ficam no codigo nem no repositorio.
  */
 import * as SecureStore from "expo-secure-store";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
-export type ApiSettings = { url: string; token: string };
+export type PluggySettings = { clientId: string; clientSecret: string; itemIds: string[] };
 
-const KEY = "meus-gastos.api";
+/** Conteudo do QR do PC (npm run pair). */
+export type PairPayload = { pluggy: PluggySettings; backupUrl?: string };
+
+const KEY = "meus-gastos.pluggy";
 
 type SettingsState = {
   loading: boolean;
-  settings: ApiSettings | null;
-  save: (s: ApiSettings) => Promise<void>;
+  settings: PluggySettings | null;
+  save: (s: PluggySettings) => Promise<void>;
   clear: () => Promise<void>;
 };
 
 const SettingsContext = createContext<SettingsState | null>(null);
 
-/** Aceita o JSON do QR ({"url","token"}); remove barra final da URL. */
-export function parseSettings(raw: string): ApiSettings | null {
+export function normalize(s: { clientId: string; clientSecret: string; itemIds: string[] | string }): PluggySettings | null {
+  const clientId = s.clientId.trim();
+  const clientSecret = s.clientSecret.trim();
+  const ids = Array.isArray(s.itemIds) ? s.itemIds : s.itemIds.split(/[\s,;]+/);
+  const itemIds = [...new Set(ids.map((i) => i.trim()).filter(Boolean))];
+  if (clientId.length < 8 || clientSecret.length < 8 || itemIds.length === 0) return null;
+  return { clientId, clientSecret, itemIds };
+}
+
+export function parsePair(raw: string): PairPayload | null {
   try {
-    const data = JSON.parse(raw) as Partial<ApiSettings>;
-    if (typeof data.url !== "string" || typeof data.token !== "string") return null;
-    return normalize({ url: data.url, token: data.token });
+    const data = JSON.parse(raw) as Partial<PairPayload>;
+    const p = data.pluggy;
+    if (!p || typeof p.clientId !== "string" || typeof p.clientSecret !== "string" || !Array.isArray(p.itemIds)) return null;
+    const pluggy = normalize(p);
+    if (!pluggy) return null;
+    const backupUrl = typeof data.backupUrl === "string" && /^https?:\/\//.test(data.backupUrl) ? data.backupUrl : undefined;
+    return { pluggy, backupUrl };
   } catch {
     return null;
   }
 }
 
-export function normalize(s: ApiSettings): ApiSettings | null {
-  const url = s.url.trim().replace(/\/+$/, "");
-  const token = s.token.trim();
-  if (!/^https?:\/\/[^\s/]+/.test(url) || token.length < 32) return null;
-  return { url, token };
-}
-
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
-  const [settings, setSettings] = useState<ApiSettings | null>(null);
+  const [settings, setSettings] = useState<PluggySettings | null>(null);
 
   useEffect(() => {
     SecureStore.getItemAsync(KEY)
-      .then((raw) => setSettings(raw ? parseSettings(raw) : null))
+      .then((raw) => setSettings(raw ? normalize(JSON.parse(raw) as PluggySettings) : null))
+      .catch(() => setSettings(null))
       .finally(() => setLoading(false));
   }, []);
 
-  const save = useCallback(async (s: ApiSettings) => {
+  const save = useCallback(async (s: PluggySettings) => {
     await SecureStore.setItemAsync(KEY, JSON.stringify(s));
     setSettings(s);
   }, []);

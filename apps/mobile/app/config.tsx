@@ -1,36 +1,54 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
-import { testConnection, useSync } from "../src/api/hooks";
+import { testPluggy, useSync } from "../src/api/hooks";
 import { normalize, useSettings } from "../src/api/settings";
 import { Card } from "../src/components/ui";
+import { backupDate, getPassphrase, listBackups, MIN_PASSPHRASE, setPassphrase, shareLatestBackup } from "../src/data/backup";
+import { useData } from "../src/data/store";
 import { useLock } from "../src/security/lock";
 import { colors, font, radius, spacing } from "../src/theme";
+
+function when(iso?: string | Date): string {
+  if (!iso) return "nunca";
+  const d = typeof iso === "string" ? new Date(iso) : iso;
+  return `${d.toLocaleDateString("pt-BR")} as ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+}
 
 export default function Config() {
   const router = useRouter();
   const { settings, save, clear } = useSettings();
+  const { lastSyncAt, lastSyncError, backupNow } = useData();
   const sync = useSync();
   const lock = useLock();
-  const [url, setUrl] = useState(settings?.url ?? "");
-  const [token, setToken] = useState("");
+  const [clientId, setClientId] = useState(settings?.clientId ?? "");
+  const [secret, setSecret] = useState("");
+  const [items, setItems] = useState(settings?.itemIds.join(", ") ?? "");
   const [testing, setTesting] = useState(false);
+  const [hasPass, setHasPass] = useState(false);
+  const [newPass, setNewPass] = useState("");
+  const [backups, setBackups] = useState(() => listBackups());
+  const [backingUp, setBackingUp] = useState(false);
 
   useEffect(() => {
-    if (settings) setUrl(settings.url);
+    if (settings) {
+      setClientId(settings.clientId);
+      setItems(settings.itemIds.join(", "));
+    }
   }, [settings]);
+  useEffect(() => void getPassphrase().then((p) => setHasPass(!!p)), []);
 
   const saveManual = async () => {
-    const s = normalize({ url, token: token || settings?.token || "" });
+    const s = normalize({ clientId, clientSecret: secret || settings?.clientSecret || "", itemIds: items });
     if (!s) {
-      Alert.alert("Dados invalidos", "Informe o endereco (http://...) e o token completo.");
+      Alert.alert("Dados invalidos", "Informe o Client ID, o Client Secret e ao menos uma conexao (item id).");
       return;
     }
     setTesting(true);
     try {
-      await testConnection(s.url, s.token);
+      await testPluggy(s);
       await save(s);
-      setToken("");
+      setSecret("");
       router.replace("/");
     } catch (e) {
       Alert.alert("Nao conectou", e instanceof Error ? e.message : String(e));
@@ -46,26 +64,54 @@ export default function Config() {
       onError: (e) => Alert.alert("Falhou", e.message),
     });
 
+  const savePass = async () => {
+    try {
+      await setPassphrase(newPass);
+      setNewPass("");
+      setHasPass(true);
+      Alert.alert("Senha salva", "Guarde essa senha num lugar seguro: sem ela, os backups nao abrem.");
+    } catch (e) {
+      Alert.alert("Nao salvou", e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const doBackup = async () => {
+    setBackingUp(true);
+    try {
+      await backupNow();
+      setBackups(listBackups());
+    } catch (e) {
+      Alert.alert("Backup falhou", e instanceof Error ? e.message : String(e));
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
   const forget = () =>
-    Alert.alert("Apagar configuracao?", "O app vai pedir o QR code de novo.", [
+    Alert.alert("Apagar as credenciais da Pluggy?", "Os dados continuam no celular; so a sincronizacao para.", [
       { text: "Cancelar", style: "cancel" },
       { text: "Apagar", style: "destructive", onPress: () => void clear() },
     ]);
+
+  const latest = backups[0];
 
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {!settings ? (
         <Card style={styles.intro}>
-          <Text style={font.section}>Conectar ao seu PC</Text>
+          <Text style={font.section}>Conectar a Pluggy</Text>
           <Text style={styles.text}>
-            No PC, rode <Text style={styles.code}>npm run pair</Text> e escaneie o QR code que aparecer.
-            O celular precisa estar com o Tailscale ligado.
+            No PC, rode <Text style={styles.code}>npm run pair</Text> e escaneie o QR code: ele traz as credenciais
+            da Pluggy e, se quiser, os seus dados atuais.
           </Text>
         </Card>
       ) : (
         <Card style={styles.intro}>
-          <Text style={font.section}>Conectado</Text>
-          <Text style={styles.text}>{settings.url}</Text>
+          <Text style={font.section}>Conectado a Pluggy</Text>
+          <Text style={styles.text}>
+            {settings.itemIds.length} {settings.itemIds.length === 1 ? "conexao" : "conexoes"} · ultima sincronizacao: {when(lastSyncAt)}
+          </Text>
+          {lastSyncError ? <Text style={[styles.text, { color: colors.expense }]}>{lastSyncError}</Text> : null}
           <Pressable style={[styles.button, sync.isPending && { opacity: 0.6 }]} onPress={runSync} disabled={sync.isPending}>
             <Text style={styles.buttonText}>{sync.isPending ? "Sincronizando..." : "Sincronizar com os bancos agora"}</Text>
           </Pressable>
@@ -78,23 +124,32 @@ export default function Config() {
 
       <Text style={styles.label}>Ou preencha manualmente</Text>
       <TextInput
-        value={url}
-        onChangeText={setUrl}
-        placeholder="http://seu-pc.tailnet.ts.net:3000"
+        value={clientId}
+        onChangeText={setClientId}
+        placeholder="Client ID da Pluggy"
         placeholderTextColor={colors.textSubtle}
         autoCapitalize="none"
         autoCorrect={false}
-        keyboardType="url"
         style={styles.input}
       />
       <TextInput
-        value={token}
-        onChangeText={setToken}
-        placeholder={settings ? "Token (deixe vazio para manter)" : "Token (API_TOKEN do .env)"}
+        value={secret}
+        onChangeText={setSecret}
+        placeholder={settings ? "Client Secret (deixe vazio para manter)" : "Client Secret da Pluggy"}
         placeholderTextColor={colors.textSubtle}
         autoCapitalize="none"
         autoCorrect={false}
         secureTextEntry
+        style={[styles.input, { marginTop: spacing.sm }]}
+      />
+      <TextInput
+        value={items}
+        onChangeText={setItems}
+        placeholder="Conexoes (item ids), separadas por virgula"
+        placeholderTextColor={colors.textSubtle}
+        autoCapitalize="none"
+        autoCorrect={false}
+        multiline
         style={[styles.input, { marginTop: spacing.sm }]}
       />
       <Pressable
@@ -104,6 +159,46 @@ export default function Config() {
       >
         <Text style={styles.buttonOutlineText}>{testing ? "Testando..." : "Testar e salvar"}</Text>
       </Pressable>
+
+      <Text style={styles.label}>Backup</Text>
+      <Card style={{ gap: spacing.md }}>
+        <Text style={styles.text}>
+          {hasPass
+            ? `Backup criptografado automatico, um por dia (guarda 30). Ultimo: ${when(latest && backupDate(latest))}.`
+            : "Defina uma senha para o app fazer um backup criptografado por dia."}
+        </Text>
+        <TextInput
+          value={newPass}
+          onChangeText={setNewPass}
+          placeholder={hasPass ? "Nova senha de backup (opcional)" : `Senha de backup (minimo ${MIN_PASSPHRASE} caracteres)`}
+          placeholderTextColor={colors.textSubtle}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          style={styles.input}
+        />
+        {newPass ? (
+          <Pressable style={styles.buttonOutline} onPress={() => void savePass()}>
+            <Text style={styles.buttonOutlineText}>Salvar senha</Text>
+          </Pressable>
+        ) : null}
+        {hasPass ? (
+          <>
+            <Pressable style={[styles.buttonOutline, backingUp && { opacity: 0.6 }]} disabled={backingUp} onPress={() => void doBackup()}>
+              <Text style={styles.buttonOutlineText}>{backingUp ? "Criando backup..." : "Fazer backup agora"}</Text>
+            </Pressable>
+            <Pressable
+              style={styles.buttonOutline}
+              onPress={() => shareLatestBackup().catch((e) => Alert.alert("Nao exportou", e instanceof Error ? e.message : String(e)))}
+            >
+              <Text style={styles.buttonOutlineText}>Exportar ultimo backup</Text>
+            </Pressable>
+          </>
+        ) : null}
+        <Pressable style={styles.buttonOutline} onPress={() => router.push("/importar")}>
+          <Text style={styles.buttonOutlineText}>Restaurar de um arquivo</Text>
+        </Pressable>
+      </Card>
 
       <Text style={styles.label}>Seguranca</Text>
       <Card style={{ gap: spacing.md }}>
@@ -141,7 +236,7 @@ export default function Config() {
 
       {settings ? (
         <Pressable onPress={forget} style={styles.danger}>
-          <Text style={styles.dangerText}>Apagar configuracao deste celular</Text>
+          <Text style={styles.dangerText}>Apagar credenciais da Pluggy deste celular</Text>
         </Pressable>
       ) : null}
     </ScrollView>

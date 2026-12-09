@@ -396,6 +396,21 @@ export class Repository {
       .run({ v: String(Math.round(value * 100)) });
   }
 
+  /** Configuracao generica (ex.: data da ultima sync no celular). */
+  getSetting(key: string): string | undefined {
+    const row = this.db.prepare("SELECT value FROM settings WHERE key = :key").get({ key }) as
+      | { value: string }
+      | undefined;
+    return row?.value;
+  }
+
+  setSetting(key: string, value: string): void {
+    this.db
+      .prepare(`INSERT INTO settings (key, value) VALUES (:key, :value)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+      .run({ key, value });
+  }
+
   /** Marca como internos os pares de transferencia detectados (zera os anteriores). */
   setPairedInternal(ids: string[]): void {
     this.db.exec("UPDATE transactions SET paired_internal = 0 WHERE paired_internal = 1");

@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useAccounts, useRecurring, useSavings } from "../../src/api/hooks";
+import { useAccounts, useRecurring, useSavings, useRefresh } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, SectionHeader, TransactionRow } from "../../src/components/ui";
@@ -20,7 +20,7 @@ export default function Metas() {
   const accounts = useAccounts();
 
   const queries = [savings, recurring, accounts];
-  const refresh = () => queries.forEach((q) => void q.refetch());
+  const { refreshing, refresh } = useRefresh();
   const error = queries.find((q) => q.error)?.error;
   if (error) return <Screen title="Metas"><ErrorState error={error} onRetry={refresh} /></Screen>;
   if (!savings.data || !recurring.data || !accounts.data) return <Screen title="Metas"><Loading /></Screen>;
@@ -47,7 +47,7 @@ export default function Metas() {
   );
 
   return (
-    <Screen title="Metas" right={editButton} refreshing={savings.isRefetching} onRefresh={refresh}>
+    <Screen title="Metas" right={editButton} refreshing={refreshing} onRefresh={refresh}>
       <Card style={styles.hero}>
         <Text style={styles.heroLabel}>Guardado em {current ? monthKeyLabel(current.month).toLowerCase() : "este mes"}</Text>
         <Text style={styles.heroValue}>{money(saved)}</Text>

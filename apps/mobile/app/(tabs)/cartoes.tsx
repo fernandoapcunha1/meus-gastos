@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useAccounts, useCards, useTransactions } from "../../src/api/hooks";
+import { useAccounts, useCards, useTransactions, useRefresh } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, SectionHeader, TransactionRow } from "../../src/components/ui";
@@ -24,11 +24,7 @@ export default function Cartoes() {
   const from = useMemo(() => new Date(Date.now() - DAYS * 864e5).toISOString().slice(0, 10), []);
   const txs = useTransactions({ accountId: card?.id, from, limit: 1000 });
 
-  const refresh = () => {
-    void accounts.refetch();
-    void summaries.refetch();
-    void txs.refetch();
-  };
+  const { refreshing, refresh } = useRefresh();
   const error = accounts.error ?? summaries.error ?? txs.error;
   if (error) return <Screen title="Cartoes"><ErrorState error={error} onRetry={refresh} /></Screen>;
   if (!accounts.data || !summaries.data) return <Screen title="Cartoes"><Loading /></Screen>;
@@ -46,7 +42,7 @@ export default function Cartoes() {
   const lastBillOpen = lastBillDue ? lastBillDue.getTime() >= Date.now() - 864e5 : false;
 
   return (
-    <Screen title="Cartoes" refreshing={accounts.isRefetching || summaries.isRefetching || txs.isRefetching} onRefresh={refresh}>
+    <Screen title="Cartoes" refreshing={refreshing} onRefresh={refresh}>
       <View style={styles.selector}>
         {cards.map((c) => (
           <Pressable

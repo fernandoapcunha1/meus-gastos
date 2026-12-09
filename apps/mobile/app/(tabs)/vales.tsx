@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Transaction } from "@meus-gastos/shared";
 import { useRouter } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { useAccounts, useDeleteManual, useTransactions } from "../../src/api/hooks";
+import { useAccounts, useDeleteManual, useTransactions, useRefresh } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow, type IconName } from "../../src/components/ui";
@@ -29,7 +29,7 @@ export default function Vales() {
   const alimentacao = useTransactions({ accountId: VALE_IDS.alimentacao, limit: 200 });
   const remove = useDeleteManual();
 
-  const refresh = () => [accounts, refeicao, alimentacao].forEach((q) => void q.refetch());
+  const { refreshing, refresh } = useRefresh();
   const error = accounts.error ?? refeicao.error ?? alimentacao.error;
   if (error) return <Screen title="Vales"><ErrorState error={error} onRetry={refresh} /></Screen>;
   if (!accounts.data || !refeicao.data || !alimentacao.data) return <Screen title="Vales"><Loading /></Screen>;
@@ -56,7 +56,7 @@ export default function Vales() {
     ]);
 
   return (
-    <Screen title="Vales" refreshing={accounts.isRefetching} onRefresh={refresh}>
+    <Screen title="Vales" refreshing={refreshing} onRefresh={refresh}>
       {vales.map((v) => {
         const color = accountColor(v);
         return (

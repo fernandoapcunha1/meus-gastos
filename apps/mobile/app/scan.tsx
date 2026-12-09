@@ -2,8 +2,8 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { testConnection } from "../src/api/hooks";
-import { parseSettings, useSettings } from "../src/api/settings";
+import { testPluggy } from "../src/api/hooks";
+import { parsePair, useSettings } from "../src/api/settings";
 import { colors, radius, spacing } from "../src/theme";
 
 export default function Scan() {
@@ -28,17 +28,19 @@ export default function Scan() {
   const onScan = async (data: string) => {
     if (busy.current) return;
     busy.current = true;
-    const settings = parseSettings(data);
-    if (!settings) {
+    const pair = parsePair(data);
+    if (!pair) {
       setMessage("Esse QR nao e o do Meus Gastos. Tente de novo.");
       busy.current = false;
       return;
     }
-    setMessage("Testando conexao...");
+    setMessage("Testando a conexao com a Pluggy...");
     try {
-      await testConnection(settings.url, settings.token);
-      await save(settings);
-      router.replace("/");
+      await testPluggy(pair.pluggy);
+      await save(pair.pluggy);
+      // Com dados do PC no QR, segue para importar (pede a senha do backup).
+      if (pair.backupUrl) router.replace({ pathname: "/importar", params: { url: pair.backupUrl } });
+      else router.replace("/");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
       // Espera um pouco antes de aceitar outra leitura.

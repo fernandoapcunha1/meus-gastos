@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useAccounts, useTransactions } from "../../src/api/hooks";
+import { useAccounts, useTransactions, useRefresh } from "../../src/api/hooks";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Chip, Divider, TransactionRow, type IconName } from "../../src/components/ui";
 import { dayLabel } from "../../src/format";
@@ -85,10 +85,7 @@ export default function Transacoes() {
   }, [rows, filter, search]);
 
   const error = accounts.error ?? txs.error;
-  const refresh = () => {
-    void accounts.refetch();
-    void txs.refetch();
-  };
+  const { refreshing, refresh } = useRefresh();
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -119,7 +116,7 @@ export default function Transacoes() {
           stickySectionHeadersEnabled={false}
           initialNumToRender={20}
           refreshControl={
-            <RefreshControl refreshing={txs.isRefetching} onRefresh={refresh} colors={[colors.primary]} />
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} />
           }
           renderSectionHeader={({ section }) => (
             <View style={styles.dayHeader}>
