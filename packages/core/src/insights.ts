@@ -23,13 +23,20 @@ export function addMonths(month: string, n: number): string {
  * "guardado" sairia errado (gastos de uma conta sem as entradas da outra).
  */
 export function completeHistoryStart(db: Db): string | undefined {
+  // Sem nenhuma conta da Pluggy (so lancamentos manuais), o historico comeca no primeiro lancamento.
   const { start } = db
     .prepare(`SELECT MAX(first) AS start FROM (
         SELECT substr(MIN(t.date), 1, 7) AS first FROM transactions t
         JOIN accounts a ON a.id = t.account_id
         WHERE a.kind = 'BANK' AND t.source = 'pluggy' GROUP BY t.account_id)`)
     .get() as { start: string | null };
-  return start ?? undefined;
+  if (start) return start;
+  const manual = db
+    .prepare(`SELECT substr(MIN(t.date), 1, 7) AS first FROM transactions t
+      JOIN accounts a ON a.id = t.account_id
+      WHERE t.source = 'manual' AND NOT EXISTS (SELECT 1 FROM accounts WHERE source = 'pluggy')`)
+    .get() as { first: string | null };
+  return manual.first ?? undefined;
 }
 
 /**

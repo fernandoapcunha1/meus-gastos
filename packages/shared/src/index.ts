@@ -74,7 +74,7 @@ export type TransactionPatch = {
   applyToSimilar?: boolean;
 };
 
-/** Corpo de POST /api/manual-transactions (lancamento em vale). */
+/** Corpo de POST /api/manual-transactions (lancamento numa conta manual ou vale). */
 export type NewManualTransaction = {
   accountId: string;
   /** credit = beneficio recebido; expense = gasto. */
@@ -85,6 +85,18 @@ export type NewManualTransaction = {
   date: string;
   description: string;
   category?: string;
+  /**
+   * Grupo escolhido no lancamento. Se for diferente do sugerido, vira regra para a descricao:
+   * os proximos lancamentos com a mesma descricao ja vem nesse grupo.
+   */
+  group?: GroupKey;
+};
+
+/** Conta manual criada pelo usuario (carteira, conta de um banco sem Pluggy...). */
+export type NewManualAccount = {
+  name: string;
+  /** Saldo que a conta ja tem hoje, em reais (pode ser negativo). Nao conta como entrada. */
+  openingBalance?: number;
 };
 
 export type Investment = {
@@ -314,9 +326,46 @@ const PLUGGY_TO_GROUP: Record<string, GroupKey> = {
   Investments: "investimentos", "Fixed income": "investimentos", "Credit card payment": "transferencias",
 };
 
-/** Vales sem categoria: Refeicao -> Alimentacao fora, Alimentacao -> Mercado. */
-export function autoGroup(category: string | null | undefined, accountId?: string): GroupKey {
+/**
+ * Palavras-chave da descricao (ja normalizada: maiusculas, sem acentos e sem numeros) -> grupo.
+ * A ordem importa: a primeira que casar vence ("MERCADO LIVRE" e compra, nao mercado).
+ */
+const KEYWORD_GROUPS: [GroupKey, RegExp][] = [
+  ["assinaturas", /\b(NETFLIX|SPOTIFY|AMAZON PRIME|PRIME VIDEO|DISNEY|HBO|GLOBOPLAY|YOUTUBE|DEEZER|ICLOUD|APPLE COM|GOOGLE ONE|CHATGPT|OPENAI|PARAMOUNT|CRUNCHYROLL|ASSINATURA)\b/],
+  ["compras", /\b(MERCADO ?LIVRE|MERCADOPAGO|AMAZON|SHOPEE|SHEIN|ALIEXPRESS|MAGALU|MAGAZINE|AMERICANAS|CASAS BAHIA|RENNER|RIACHUELO|C&A|ZARA|CENTAURO|NETSHOES|KABUM|ROUPAS?|SAPATOS?|TENIS|PRESENTES?|LOJA)\b/],
+  ["investimentos", /\b(POUPANCA|CDB|RDB|LCI|LCA|TESOURO|INVESTI\w*|APLICACAO|CAIXINHA|GUARDEI|RESERVA|PREVIDENCIA)\b/],
+  ["mercado", /\b(SUPERMERCADOS?|MERCADOS?|MERCADINHO|ATACADAO|ATACADISTA|ASSAI|CARREFOUR|PAO DE ACUCAR|FEIRA|HORTIFRUTI|SACOLAO|ACOUGUE|QUITANDA|EMPORIO|COMPRAS DO MES)\b/],
+  ["alimentacao", /\b(IFOOD|RAPPI|ZE DELIVERY|RESTAURANTES?|LANCHONETE|LANCHES?|ALMOCO|JANTAR|JANTA|CAFE|CAFETERIA|PADARIA|PIZZA\w*|HAMBURG\w*|BURGER|MC ?DONALDS?|SUBWAY|OUTBACK|SORVETE\w*|ACAI|DOCERIA|BAR|BOTECO|CERVEJA|DELIVERY|MARMITA|SALGADO)\b/],
+  ["transporte", /\b(UBER|CABIFY|INDRIVE|TAXI|POSTO|GASOLINA|ETANOL|ALCOOL|DIESEL|COMBUSTIVEL|SHELL|IPIRANGA|ESTACIONAMENTO|PEDAGIO|SEM PARAR|CONECTCAR|VELOE|METRO|ONIBUS|TREM|BILHETE UNICO|RECARGA BU|PASSAGEM DE ONIBUS|OFICINA|MECANICO|IPVA|LICENCIAMENTO)\b/],
+  ["saude", /\b(FARMACIA|DROGARIA|DROGA RAIA|RAIA|DROGASIL|PAGUE MENOS|PANVEL|REMEDIOS?|MEDIC\w*|CONSULTA|EXAMES?|DENTISTA|ODONTO\w*|HOSPITAL|CLINICA|LABORATORIO|PSICOLOG\w*|TERAPIA|FISIOTERAPIA|ACADEMIA|SMART ?FIT|BLUEFIT|UNIMED|AMIL|PLANO DE SAUDE)\b/],
+  ["moradia", /\b(ALUGUEL|CONDOMINIO|IPTU|LUZ|ENERGIA|ENEL|CEMIG|COPEL|CPFL|AGUA|SABESP|CEDAE|COPASA|GAS|ULTRAGAZ|INTERNET|VIVO|CLARO|TIM|FIBRA|DIARISTA|FAXINA|MOVEIS|ELETRODOMESTICO|CONSTRUCAO|LEROY)\b/],
+  ["pet", /\b(PET|PETZ|COBASI|PETLOVE|VETERINARI\w*|RACAO|BANHO E TOSA)\b/],
+  ["educacao", /\b(ESCOLA|FACULDADE|UNIVERSIDADE|CURSO|MENSALIDADE|LIVROS?|LIVRARIA|MATERIAL ESCOLAR|UDEMY|ALURA|IDIOMAS?|INGLES)\b/],
+  ["lazer", /\b(CINEMA|CINEMARK|SHOW|INGRESSOS?|TEATRO|VIAGEM|HOTEL|POUSADA|AIRBNB|PASSAGEM|PASSAGENS|AEREA|LATAM|BALADA|FESTA|STEAM|PLAYSTATION|XBOX|NINTENDO|JOGOS?|PARQUE|PASSEIO|MUSEU)\b/],
+  ["servicos", /\b(TARIFA|TAXA|IOF|JUROS|ANUIDADE|CABELEIREIRO|CABELO|BARBEIRO|BARBEARIA|SALAO|MANICURE|LAVANDERIA|CONSERTO|COSTUREIRA|CARTORIO|CORREIOS|SEGURO|CONTADOR|MEI)\b/],
+  ["renda", /\b(SALARIO|PRO LABORE|FREELA|FREELANCE|DECIMO TERCEIRO|FERIAS|REEMBOLSO|RENDIMENTOS?|CASHBACK|BONUS|COMISSAO|VENDA)\b/],
+  ["transferencias", /\b(TRANSFERENCIA|TRANSF|PIX|TED)\b/],
+];
+
+/** Grupo sugerido pela descricao (palavras-chave). `undefined` se nenhuma casar. */
+export function guessGroup(description: string | null | undefined): GroupKey | undefined {
+  if (!description) return undefined;
+  const text = normalizeDescription(description);
+  return KEYWORD_GROUPS.find(([, re]) => re.test(text))?.[0];
+}
+
+/**
+ * Grupo automatico. Prioridade: categoria da Pluggy > palavras-chave da descricao > padrao do vale
+ * (Refeicao -> Alimentacao fora, Alimentacao -> Mercado) > "outros".
+ */
+export function autoGroup(
+  category: string | null | undefined,
+  accountId?: string,
+  description?: string | null,
+): GroupKey {
   if (category && PLUGGY_TO_GROUP[category]) return PLUGGY_TO_GROUP[category];
+  const guessed = guessGroup(description);
+  if (guessed) return guessed;
   if (accountId === "vale-refeicao") return "alimentacao";
   if (accountId === "vale-alimentacao") return "mercado";
   return "outros";

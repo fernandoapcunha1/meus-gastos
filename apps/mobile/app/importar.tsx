@@ -55,7 +55,7 @@ export default function Importar() {
         <Text style={font.section}>{url ? "Trazer os dados do PC" : "Restaurar um backup"}</Text>
         <Text style={styles.text}>
           {url
-            ? "Correcoes de categoria, regras, meta e lancamentos dos vales vem junto. Digite a senha do backup (BACKUP_PASSPHRASE do .env do PC)."
+            ? "Correcoes de categoria, regras, meta e lancamentos manuais vem junto. Digite a senha do backup (BACKUP_PASSPHRASE do .env do PC)."
             : "Escolha um arquivo .db.enc (exportado do celular ou criado no PC) e digite a senha dele. Os dados atuais do celular serao substituidos."}
         </Text>
       </Card>

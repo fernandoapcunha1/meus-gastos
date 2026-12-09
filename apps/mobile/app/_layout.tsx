@@ -22,7 +22,8 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="novo-vale" options={{ presentation: "modal", title: "Novo lancamento" }} />
+          <Stack.Screen name="novo-lancamento" options={{ presentation: "modal", title: "Novo lancamento" }} />
+          <Stack.Screen name="nova-conta" options={{ presentation: "modal", title: "Nova conta" }} />
           <Stack.Screen name="config" options={{ title: "Configuracoes" }} />
           <Stack.Screen name="scan" options={{ title: "Escanear QR do PC" }} />
           <Stack.Screen name="importar" options={{ presentation: "modal", title: "Importar dados" }} />

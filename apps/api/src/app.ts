@@ -173,7 +173,7 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
 
   app.post("/api/sync", async () => app.runSync());
 
-  // Lancamentos manuais nos vales (Alelo).
+  // Lancamentos manuais (vales e contas manuais).
   app.post<{ Body: NewManualTransaction }>(
     "/api/manual-transactions",
     {
@@ -189,6 +189,7 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
             date: { type: "string", format: "date" },
             description: { type: "string", minLength: 1, maxLength: 200 },
             category: { type: "string", maxLength: 60 },
+            group: { type: "string", maxLength: 40 },
           },
         },
       },

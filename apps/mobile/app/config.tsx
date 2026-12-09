@@ -18,7 +18,7 @@ function when(iso?: string | Date): string {
 export default function Config() {
   const router = useRouter();
   const { settings, save, clear } = useSettings();
-  const { lastSyncAt, lastSyncError, backupNow } = useData();
+  const { lastSyncAt, lastSyncError, backupNow, withoutBank, setWithoutBank } = useData();
   const sync = useSync();
   const lock = useLock();
   const [clientId, setClientId] = useState(settings?.clientId ?? "");
@@ -98,13 +98,32 @@ export default function Config() {
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {!settings ? (
-        <Card style={styles.intro}>
-          <Text style={font.section}>Conectar a Pluggy</Text>
-          <Text style={styles.text}>
-            No PC, rode <Text style={styles.code}>npm run pair</Text> e escaneie o QR code: ele traz as credenciais
-            da Pluggy e, se quiser, os seus dados atuais.
-          </Text>
-        </Card>
+        <>
+          <Card style={styles.intro}>
+            <Text style={font.section}>{withoutBank ? "Usando sem banco conectado" : "Usar sem conectar banco"}</Text>
+            <Text style={styles.text}>
+              {withoutBank
+                ? "Voce lanca entradas e gastos a mao, e o app classifica e soma tudo. Pode conectar a Pluggy abaixo quando quiser."
+                : "Lance entradas e gastos a mao, como numa planilha: o app classifica, soma e acompanha a meta. Nao precisa de conta em lugar nenhum."}
+            </Text>
+            <Pressable
+              style={styles.button}
+              onPress={() => {
+                setWithoutBank(true);
+                router.replace("/");
+              }}
+            >
+              <Text style={styles.buttonText}>{withoutBank ? "Voltar para o app" : "Usar sem conectar banco"}</Text>
+            </Pressable>
+          </Card>
+          <Card style={styles.intro}>
+            <Text style={font.section}>Conectar bancos (Pluggy)</Text>
+            <Text style={styles.text}>
+              Para puxar contas e cartoes automaticamente, preencha as credenciais da sua conta Pluggy abaixo ou
+              escaneie o QR gerado no PC (<Text style={styles.code}>npm run pair</Text>).
+            </Text>
+          </Card>
+        </>
       ) : (
         <Card style={styles.intro}>
           <Text style={font.section}>Conectado a Pluggy</Text>

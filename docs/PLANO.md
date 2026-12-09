@@ -15,6 +15,7 @@ App privado de financas pessoais: Bradesco e Nubank via Pluggy (Open Finance), A
 - [x] 4. App ligado na API via Tailscale: inicio (investido em destaque), transacoes, cartoes, vales. Orcamento fica para a fase 5
 - [x] 5. Grupos de categoria com correcao manual e regras, meta de economia com historico, recorrencias, transferencias internas (orcamento por categoria ficou de fora por escolha)
 - [x] 6. Local-first: o app roda sozinho no celular (SQLite local, sync direto com a Pluggy, backup criptografado) e e instalado por APK (EAS). Servidor descartado (Oracle exigiu CNPJ; Hetzner e pago). Historia completa em docs/CONSTRUCAO.md
+- [x] 7. Modo manual: usar sem Pluggy, contas manuais, classificacao por palavras-chave e aprendida, guia de uso (docs/GUIA.md) e de instalacao para amigos (docs/INSTALAR.md)
 
 ## Seguranca
 

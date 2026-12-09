@@ -19,6 +19,8 @@ export const colors = {
   nubank: "#820ad1",
   refeicao: "#e67e22",
   alimentacao: "#2b8a3e",
+  // Contas manuais criadas pelo usuario (uma cor por conta).
+  manual: ["#2a8199", "#7a5c99", "#b5651d", "#3d7a5a", "#a14d6b", "#4a6fa5"],
 };
 
 export const radius = { sm: 8, md: 14, lg: 20 };

@@ -23,22 +23,27 @@ export default function Inicio() {
   const queries = [summary, accounts, investments, recent, cardSummaries];
   const { refreshing, refresh } = useRefresh();
   const settingsButton = (
-    <Pressable onPress={() => router.push("/config")} hitSlop={10}>
-      <Ionicons name="settings-outline" size={24} color={colors.textMuted} />
-    </Pressable>
+    <View style={styles.headerButtons}>
+      <Pressable onPress={() => router.push("/novo-lancamento")} hitSlop={10}>
+        <Ionicons name="add-circle-outline" size={28} color={colors.primary} />
+      </Pressable>
+      <Pressable onPress={() => router.push("/config")} hitSlop={10}>
+        <Ionicons name="settings-outline" size={24} color={colors.textMuted} />
+      </Pressable>
+    </View>
   );
 
   const failed = queries.find((q) => q.error);
   if (failed) {
     return (
-      <Screen title="Meus Gastos" right={settingsButton}>
+      <Screen title="Minhas Finanças" right={settingsButton}>
         <ErrorState error={failed.error} onRetry={refresh} />
       </Screen>
     );
   }
   if (!summary.data || !accounts.data || !investments.data || !recent.data || !cardSummaries.data) {
     return (
-      <Screen title="Meus Gastos" right={settingsButton}>
+      <Screen title="Minhas Finanças" right={settingsButton}>
         <Loading />
       </Screen>
     );
@@ -46,7 +51,8 @@ export default function Inicio() {
 
   const s = summary.data;
   const cards = accounts.data.filter((a) => a.kind === "CREDIT");
-  const vales = accounts.data.filter((a) => a.kind === "BENEFIT");
+  // Contas lancadas a mao (vales e contas criadas pelo usuario).
+  const manual = accounts.data.filter((a) => a.source === "manual");
   const accountById = Object.fromEntries(accounts.data.map((a) => [a.id, a]));
   const billByCard = Object.fromEntries(cardSummaries.data.map((c) => [c.accountId, c]));
   const topGroups = s.byGroup.slice(0, 6);
@@ -55,15 +61,16 @@ export default function Inicio() {
 
   return (
     <Screen
-      title="Meus Gastos"
+      title="Minhas Finanças"
       subtitle={monthLabel(new Date())}
       right={settingsButton}
       refreshing={refreshing}
       onRefresh={refresh}
     >
       <Card style={styles.hero}>
-        <Text style={styles.heroLabel}>Total investido</Text>
-        <Text style={styles.heroValue}>{money(s.invested)}</Text>
+        <Text style={styles.heroLabel}>{s.invested > 0 ? "Total investido" : "Saldo em conta"}</Text>
+        <Text style={styles.heroValue}>{money(s.invested > 0 ? s.invested : s.bankBalance)}</Text>
+        {s.invested > 0 ? (
         <View style={styles.heroStats}>
           <View style={styles.heroStat}>
             <Text style={styles.heroStatLabel}>Em conta</Text>
@@ -75,6 +82,7 @@ export default function Inicio() {
             <Text style={styles.heroStatValue}>{money(s.invested + s.bankBalance)}</Text>
           </View>
         </View>
+        ) : null}
       </Card>
 
       <View style={[styles.grid, { marginTop: spacing.md }]}>
@@ -131,6 +139,8 @@ export default function Inicio() {
         </>
       ) : null}
 
+      {cards.length > 0 ? (
+      <>
       <SectionHeader title="Cartoes" action="Ver faturas" onAction={() => router.push("/cartoes")} />
       <View style={styles.grid}>
         {cards.map((c) => (
@@ -142,18 +152,28 @@ export default function Inicio() {
           </Card>
         ))}
       </View>
+      </>
+      ) : null}
 
-      <SectionHeader title="Vales" action="Lancar" onAction={() => router.push("/vales")} />
-      <View style={styles.grid}>
-        {vales.map((v) => (
-          <Card key={v.id} style={styles.gridItem}>
-            <View style={[styles.dot, { backgroundColor: accountColor(v) }]} />
-            <Text style={font.caption} numberOfLines={1}>{accountLabel(v)}</Text>
-            <Text style={styles.gridValue}>{money(v.balance)}</Text>
-            <Text style={styles.gridHint}>saldo disponivel</Text>
+      <SectionHeader title="Contas manuais" action="Lancar" onAction={() => router.push("/contas")} />
+      {manual.length === 0 ? (
+        <Pressable onPress={() => router.push("/nova-conta")}>
+          <Card>
+            <Text style={font.caption}>Nenhuma conta manual. Toque para criar uma (ex.: Carteira) e lancar a mao.</Text>
           </Card>
-        ))}
-      </View>
+        </Pressable>
+      ) : (
+        <View style={[styles.grid, styles.wrap]}>
+          {manual.map((v) => (
+            <Card key={v.id} style={styles.wrapItem}>
+              <View style={[styles.dot, { backgroundColor: accountColor(v) }]} />
+              <Text style={font.caption} numberOfLines={1}>{accountLabel(v)}</Text>
+              <Text style={styles.gridValue}>{money(v.balance)}</Text>
+              <Text style={styles.gridHint}>saldo</Text>
+            </Card>
+          ))}
+        </View>
+      )}
 
       {topGroups.length > 0 ? (
         <>
@@ -191,6 +211,11 @@ export default function Inicio() {
 
       <SectionHeader title="Ultimas transacoes" action="Ver todas" onAction={() => router.push("/transacoes")} />
       <Card style={{ paddingVertical: spacing.xs }}>
+        {recent.data.length === 0 ? (
+          <Text style={[font.caption, { textAlign: "center", padding: spacing.xl }]}>
+            Nenhuma transacao ainda. Toque no + para lancar.
+          </Text>
+        ) : null}
         {recent.data.map((t, i) => {
           const acc = accountById[t.accountId];
           return (
@@ -224,6 +249,9 @@ const styles = StyleSheet.create({
   heroStatValue: { color: "#fff", fontSize: 16, fontWeight: "700" },
   heroDivider: { width: 1, backgroundColor: "#ffffff33", marginHorizontal: spacing.md },
   grid: { flexDirection: "row", gap: spacing.md },
+  wrap: { flexWrap: "wrap" },
+  wrapItem: { width: "47.5%", gap: 4 },
+  headerButtons: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
   gridItem: { flex: 1, gap: 4 },
   dot: { width: 10, height: 10, borderRadius: 5, marginBottom: 4 },
   gridValue: { fontSize: 18, fontWeight: "700", color: colors.text },

@@ -2,7 +2,7 @@
  * Hooks de dados das telas. Mesmos nomes de quando havia API: agora leem o banco do celular
  * pelo nucleo (@meus-gastos/core), sem rede. So a sync fala com a Pluggy.
  */
-import type { NewManualTransaction, TransactionPatch } from "@meus-gastos/shared";
+import type { NewManualAccount, NewManualTransaction, Source, TransactionPatch } from "@meus-gastos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alert } from "react-native";
@@ -34,7 +34,7 @@ export function useSummary(month = currentMonth()) {
   return useQuery({ queryKey: ["summary", month], queryFn: async () => svc.summary(month) });
 }
 
-export type TxFilter = { accountId?: string; from?: string; to?: string; limit?: number };
+export type TxFilter = { accountId?: string; from?: string; to?: string; limit?: number; source?: Source };
 
 export function useTransactions(filter: TxFilter = {}) {
   const { svc } = useData();
@@ -57,6 +57,32 @@ export function useDeleteManual() {
   const { svc } = useData();
   const invalidate = useInvalidateAll();
   return useMutation({ mutationFn: async (id: string) => svc.deleteManual(id), onSuccess: invalidate });
+}
+
+export function useManualDescriptions() {
+  const { svc } = useData();
+  return useQuery({ queryKey: ["manual-descriptions"], queryFn: async () => svc.manualDescriptions() });
+}
+
+export function useCreateAccount() {
+  const { svc } = useData();
+  const invalidate = useInvalidateAll();
+  return useMutation({ mutationFn: async (body: NewManualAccount) => svc.createAccount(body), onSuccess: invalidate });
+}
+
+export function useSetAccountBalance() {
+  const { svc } = useData();
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: async ({ id, balance }: { id: string; balance: number }) => svc.setAccountBalance(id, balance),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteAccount() {
+  const { svc } = useData();
+  const invalidate = useInvalidateAll();
+  return useMutation({ mutationFn: async (id: string) => svc.deleteAccount(id), onSuccess: invalidate });
 }
 
 export function useSync() {

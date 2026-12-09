@@ -1,9 +1,10 @@
 import type {
-  Account, CardSummary, Investment, ItemStatus, MonthSummary, NewManualTransaction, RecurringExpense,
-  SavingsMonth, SyncResult, Transaction, TransactionPatch,
+  Account, CardSummary, GroupKey, Investment, ItemStatus, MonthSummary, NewManualAccount, NewManualTransaction,
+  RecurringExpense, SavingsMonth, SyncResult, Transaction, TransactionPatch,
 } from "@meus-gastos/shared";
-import { isGroupKey } from "@meus-gastos/shared";
+import { autoGroup, isGroupKey, normalizeDescription } from "@meus-gastos/shared";
 import type { Repository, TransactionFilter } from "./db/repository";
+import { inTransaction } from "./db/sql";
 import { recurringExpenses, savingsHistory } from "./insights";
 import { createManualTransaction, ManualEntryError } from "./manual";
 import type { PluggyClient } from "./pluggy/client";
@@ -93,6 +94,10 @@ export class MeusGastos {
     return recurringExpenses(this.repo);
   }
 
+  /**
+   * Cria um lancamento manual. Se o grupo escolhido for diferente do sugerido, o app aprende:
+   * grava uma regra para a descricao, e os proximos lancamentos parecidos ja vem nesse grupo.
+   */
   createManual(input: NewManualTransaction): Transaction {
     const okDate = /^\d{4}-\d{2}-\d{2}$/.test(input.date) && !Number.isNaN(Date.parse(input.date));
     const desc = input.description?.trim() ?? "";
@@ -100,7 +105,64 @@ export class MeusGastos {
       throw new ManualEntryError("Lancamento invalido.", 400);
     }
     if (!(input.amount > 0 && input.amount <= 1_000_000)) throw new ManualEntryError("Valor invalido.", 400);
-    return createManualTransaction(this.repo, input, undefined, this.deps.newId);
+    if (input.group !== undefined && !isGroupKey(input.group)) throw new ManualEntryError("Grupo invalido.", 400);
+
+    const { group, ...rest } = input;
+    if (!group || group === this.suggestGroup(desc, input.kind, input.accountId)) {
+      return createManualTransaction(this.repo, rest, undefined, this.deps.newId);
+    }
+    const pattern = normalizeDescription(desc);
+    // Descricao sem letras (ex.: "123") nao vira regra: o grupo fica so neste lancamento.
+    if (!pattern) return createManualTransaction(this.repo, input, undefined, this.deps.newId);
+    // A conta e validada antes de gravar a regra: lancamento recusado nao ensina nada.
+    const created = inTransaction(this.repo.db, () => {
+      const tx = createManualTransaction(this.repo, rest, undefined, this.deps.newId);
+      this.repo.setRule(pattern, group);
+      return tx;
+    });
+    return this.transaction(created.id);
+  }
+
+  /**
+   * Grupo que o app sugere para um lancamento: sua regra para a descricao > palavras-chave >
+   * padrao do vale > "Renda" para entradas > "Outros".
+   */
+  suggestGroup(description: string, kind: "credit" | "expense" = "expense", accountId?: string): GroupKey {
+    const ruled = this.repo.rules().get(normalizeDescription(description));
+    if (ruled) return ruled;
+    const auto = autoGroup(null, accountId, description);
+    return auto === "outros" && kind === "credit" ? "renda" : auto;
+  }
+
+  /** Descricoes ja usadas nos lancamentos manuais (mais usadas primeiro), para autocompletar. */
+  manualDescriptions(): string[] {
+    return this.repo.manualDescriptions();
+  }
+
+  /** Cria uma conta manual (carteira, conta de banco sem Pluggy...). */
+  createAccount(input: NewManualAccount): Account {
+    const name = input.name?.trim() ?? "";
+    if (!name || name.length > 40) throw new ManualEntryError("Nome invalido.", 400);
+    const opening = input.openingBalance ?? 0;
+    if (!Number.isFinite(opening) || Math.abs(opening) > 100_000_000) throw new ManualEntryError("Saldo invalido.", 400);
+    const newId = this.deps.newId ?? (() => globalThis.crypto.randomUUID());
+    const id = `manual-acc-${newId()}`;
+    this.repo.insertManualAccount(id, name, Math.round(opening * 100), new Date().toISOString());
+    return this.accounts().find((a) => a.id === id)!;
+  }
+
+  /** Ajusta o saldo atual de uma conta manual (sem criar lancamento nem contar como entrada/gasto). */
+  setAccountBalance(id: string, balance: number): Account {
+    const account = this.repo.getAccount(id);
+    if (!account || account.source !== "manual") throw new ManualEntryError("Conta manual nao encontrada.", 404);
+    if (!Number.isFinite(balance) || Math.abs(balance) > 100_000_000) throw new ManualEntryError("Saldo invalido.", 400);
+    this.repo.setManualBalance(id, Math.round(balance * 100));
+    return this.accounts().find((a) => a.id === id)!;
+  }
+
+  /** Apaga uma conta manual com todos os lancamentos dela. */
+  deleteAccount(id: string): void {
+    if (!inTransaction(this.repo.db, () => this.repo.deleteManualAccount(id))) throw new ManualEntryError("Conta manual nao encontrada.", 404);
   }
 
   deleteManual(id: string): void {

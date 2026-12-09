@@ -2,6 +2,10 @@
 
 App privado de financas pessoais. Plano e status em [docs/PLANO.md](docs/PLANO.md);
 como foi construido em [docs/CONSTRUCAO.md](docs/CONSTRUCAO.md).
+Para quem vai usar: [docs/INSTALAR.md](docs/INSTALAR.md) (instalar o APK) e [docs/GUIA.md](docs/GUIA.md) (como usar).
+
+Funciona com bancos conectados pela Pluggy ou **so com lancamentos manuais** (contas criadas pelo
+usuario, categoria sugerida por palavras-chave e aprendida com as correcoes).
 
 O app roda **sozinho no celular** (banco SQLite local, sync direto com a Pluggy, backup
 criptografado). O PC so serve para desenvolver e para configurar o celular (`npm run pair`).
@@ -86,6 +90,11 @@ Backup diario criptografado com `BACKUP_PASSPHRASE` (`npm run backup`, `npm run 
 - Compras internacionais: `amount` em reais e `originalAmount`/`originalCurrency` com o valor original.
 - Vales (Alelo Refeicao e Alimentacao) sao contas `BENEFIT` com lancamentos manuais
   (`source: "manual"`); o saldo e a soma dos lancamentos e a sync da Pluggy nunca mexe neles.
+- Contas manuais criadas pelo usuario sao `BANK` com `source: "manual"`: saldo = saldo inicial
+  (`balance_cents`, nao conta como entrada) + lancamentos. Podem ser apagadas (vales inclusive).
+- Grupo automatico: categoria da Pluggy > palavras-chave da descricao (`guessGroup`) > padrao do vale.
+  No lancamento manual, escolher um grupo diferente do sugerido grava uma regra para a descricao.
+  Lancamento manual em "Investimentos" e interno e conta como aplicado/resgatado na meta.
 - Movimentacoes internas (`internal: true`): aplicacao/resgate de CDB/RDB, pagamento de fatura,
   transferencia entre contas proprias. Ficam fora de todos os totais; estorno no cartao abate dos gastos.
 - Cartao: o "saldo" da Pluggy e o limite usado total (inclui parcelas futuras). A fatura aberta e

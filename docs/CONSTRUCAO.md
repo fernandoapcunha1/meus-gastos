@@ -74,6 +74,7 @@ Não há servidor. O PC só é usado para desenvolver e para gerar o QR de confi
 | Ajustes de lógica | Guardado = aplicado − resgatado; pagamento de fatura nunca é gasto | Ver seção 5 |
 | 6. Hospedagem | Oracle (exigiu CNPJ) → Hetzner (pago) → **tudo no celular** | Local-first: custo zero e mais privado |
 | APK | EAS Build, perfil `preview` (APK) | O app abre sem o PC |
+| 7. Modo manual | Usar sem Pluggy, contas criadas pelo usuario, palavras-chave, regra aprendida no lancamento | Mesmo APK para todos; cada um escolhe Pluggy ou manual |
 
 ---
 
@@ -232,6 +233,8 @@ cd apps/mobile; npx.cmd eas-cli@latest build -p android --profile preview   # no
 ## 10. Ideias que ficaram de fora
 - Pedir atualização do item à Pluggy ao puxar a tela (`PATCH /items/{id}`).
 - Build só `arm64-v8a` para APKs mais rápidos.
-- Versão para família e amigos: cada pessoa com a própria conta Pluggy e o próprio celular. Com local-first, cada um tem os seus dados.
+- ~~Versão para família e amigos~~: feito na etapa 7 (modo manual + docs/INSTALAR.md).
+- Transferência entre contas manuais num passo só (hoje: gasto numa, entrada na outra, e marcar como interna).
+- Mudar a conta ou editar valor de um lançamento manual (hoje: apagar e lançar de novo).
 - Atualização do app sem reinstalar (EAS Update).
 - Orçamento por categoria (preterido em favor da meta de economia).

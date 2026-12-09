@@ -98,12 +98,19 @@ export type TransactionFilter = {
    * Padrao: nao, a lista mostra so o que ja aconteceu.
    */
   includeFuture?: boolean;
+  /** So lancamentos manuais (ou so os da Pluggy). */
+  source?: Source;
 };
 
 /** yyyy-mm-dd de hoje no fuso de Brasilia (a API roda no Brasil, mas nao depende do fuso da maquina). */
 export function todayBR(now = new Date()): string {
   return new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
+
+/** Saldo de uma conta `a`: manual = saldo inicial + lancamentos; Pluggy = o informado pelo banco. */
+const BALANCE_SQL = `CASE WHEN a.source = 'manual'
+  THEN a.balance_cents + (SELECT COALESCE(SUM(t.amount_cents), 0) FROM transactions t WHERE t.account_id = a.id)
+  ELSE a.balance_cents END`;
 
 /** Monta "INSERT ... ON CONFLICT(id) DO UPDATE": regravar a mesma linha atualiza, nunca duplica. */
 function upsertSql(table: string, columns: string[]): string {
@@ -281,7 +288,7 @@ export class Repository {
     const totals = this.db
       .prepare(`SELECT
           (SELECT COALESCE(SUM(balance_cents), 0) FROM investments WHERE balance_cents > 0) AS invested,
-          (SELECT COALESCE(SUM(balance_cents), 0) FROM accounts WHERE kind = 'BANK') AS bank`)
+          (SELECT COALESCE(SUM(${BALANCE_SQL}), 0) FROM accounts a WHERE a.kind = 'BANK') AS bank`)
       .get() as { invested: number; bank: number };
 
     return {
@@ -319,7 +326,8 @@ export class Repository {
     for (const r of rows) {
       const { internal, group } = resolve(r, rules);
       if (internal) {
-        if (r.kind === "BANK" && isInvestmentMovement(r.category, r.description)) {
+        const investment = isInvestmentMovement(r.category, r.description) || (r.source === "manual" && group === "investimentos");
+        if (r.kind === "BANK" && investment) {
           if (r.amount_cents < 0) appliedCents -= r.amount_cents;
           else redeemedCents += r.amount_cents;
         }
@@ -356,10 +364,7 @@ export class Repository {
     if (!row) return undefined;
     if (patch.group !== undefined) {
       if (patch.applyToSimilar && patch.group !== null) {
-        this.db
-          .prepare(`INSERT INTO category_rules (pattern, group_key, created_at) VALUES (:p, :g, :at)
-            ON CONFLICT(pattern) DO UPDATE SET group_key = excluded.group_key`)
-          .run({ p: normalizeDescription(row.description), g: patch.group, at: new Date().toISOString() });
+        this.setRule(normalizeDescription(row.description), patch.group);
         // A regra passa a valer para esta tambem.
         this.db.prepare("UPDATE transactions SET user_group = NULL WHERE id = :id").run({ id });
       } else {
@@ -371,6 +376,14 @@ export class Repository {
       this.db.prepare("UPDATE transactions SET user_internal = :v WHERE id = :id").run({ id, v: value });
     }
     return this.getTransaction(id);
+  }
+
+  /** Grava (ou troca) a regra "descricao normalizada -> grupo". */
+  setRule(pattern: string, group: GroupKey): void {
+    this.db
+      .prepare(`INSERT INTO category_rules (pattern, group_key, created_at) VALUES (:p, :g, :at)
+        ON CONFLICT(pattern) DO UPDATE SET group_key = excluded.group_key`)
+      .run({ p: pattern, g: group, at: new Date().toISOString() });
   }
 
   /** Quantas transacoes uma regra para esta descricao afetaria. */
@@ -448,10 +461,47 @@ export class Repository {
     return row && toTransaction(row, this.rules());
   }
 
-  /** Grava um lancamento manual novo (vale). */
-  insertManualTransaction(row: TransactionRow): Transaction {
+  /** Grava um lancamento manual novo. `group` fixa o grupo so deste lancamento. */
+  insertManualTransaction(row: TransactionRow, group?: GroupKey): Transaction {
     this.stmts.insertTransaction.run({ ...row, source: "manual" });
+    if (group) this.db.prepare("UPDATE transactions SET user_group = :g WHERE id = :id").run({ id: row.id, g: group });
     return this.getTransaction(row.id)!;
+  }
+
+  /** Cria uma conta manual (tipo BANK). O saldo inicial fica em balance_cents e nao conta como entrada. */
+  insertManualAccount(id: string, name: string, openingCents: number, at: string): void {
+    this.db
+      .prepare(`INSERT INTO accounts (id, item_id, kind, subtype, name, balance_cents, currency, synced_at, source)
+        VALUES (:id, NULL, 'BANK', 'MANUAL', :name, :cents, 'BRL', :at, 'manual')`)
+      .run({ id, name, cents: openingCents, at });
+  }
+
+  /** Ajusta o saldo de uma conta manual para `targetCents` sem criar lancamento (muda o saldo inicial). */
+  setManualBalance(id: string, targetCents: number): void {
+    const { sum } = this.db
+      .prepare("SELECT COALESCE(SUM(amount_cents), 0) AS sum FROM transactions WHERE account_id = :id")
+      .get({ id }) as { sum: number };
+    this.db
+      .prepare("UPDATE accounts SET balance_cents = :cents WHERE id = :id AND source = 'manual'")
+      .run({ id, cents: targetCents - sum });
+  }
+
+  /** Apaga uma conta manual e todos os lancamentos dela. Contas da Pluggy nunca sao apagadas aqui. */
+  deleteManualAccount(id: string): boolean {
+    const account = this.getAccount(id);
+    if (!account || account.source !== "manual") return false;
+    this.db.prepare("DELETE FROM transactions WHERE account_id = :id AND source = 'manual'").run({ id });
+    this.db.prepare("DELETE FROM sync_state WHERE account_id = :id").run({ id });
+    return Number(this.db.prepare("DELETE FROM accounts WHERE id = :id AND source = 'manual'").run({ id }).changes) > 0;
+  }
+
+  /** Descricoes ja usadas nos lancamentos manuais, das mais usadas para as menos (para autocompletar). */
+  manualDescriptions(limit = 60): string[] {
+    const rows = this.db
+      .prepare(`SELECT description, COUNT(*) AS n, MAX(date) AS last FROM transactions
+        WHERE source = 'manual' GROUP BY description ORDER BY n DESC, last DESC LIMIT :limit`)
+      .all({ limit }) as { description: string }[];
+    return rows.map((r) => r.description);
   }
 
   /** Apaga so lancamentos manuais; transacoes da Pluggy nunca sao apagadas por aqui. */
@@ -460,13 +510,11 @@ export class Repository {
   }
 
   listAccounts(): Account[] {
-    // Vales (BENEFIT) nao tem saldo informado: o saldo e a soma dos lancamentos.
+    // Contas manuais (vales inclusive): saldo = saldo inicial + soma dos lancamentos.
     const rows = this.db
       .prepare(`SELECT a.*, s.last_synced_at,
           COALESCE(i.institution, CASE WHEN a.kind = 'BENEFIT' THEN 'Alelo' END) AS institution,
-          CASE WHEN a.kind = 'BENEFIT'
-            THEN (SELECT COALESCE(SUM(t.amount_cents), 0) FROM transactions t WHERE t.account_id = a.id)
-            ELSE a.balance_cents END AS computed_balance_cents
+          ${BALANCE_SQL} AS computed_balance_cents
         FROM accounts a
         LEFT JOIN sync_state s ON s.account_id = a.id
         LEFT JOIN items i ON i.id = a.item_id
@@ -508,6 +556,10 @@ export class Repository {
       where.push("substr(date, 1, 10) <= :to");
       params.to = filter.to;
     }
+    if (filter.source) {
+      where.push("source = :source");
+      params.source = filter.source;
+    }
     if (!filter.includeFuture) {
       where.push("substr(date, 1, 10) <= :today");
       params.today = todayBR();
@@ -542,15 +594,28 @@ export function resolve(
   r: StoredTransactionRow,
   rules: Map<string, GroupKey>,
 ): { internal: boolean; group: GroupKey; groupSource: Transaction["groupSource"] } {
+  const { group, groupSource } = resolveGroup(r, rules);
+  // Lancamento manual em "Investimentos" e dinheiro guardado: conta na meta, nao como gasto.
   const internal =
     r.user_internal != null
       ? r.user_internal === 1
-      : r.paired_internal === 1 || isInternal(r.category, r.description);
+      : r.paired_internal === 1 || isInternal(r.category, r.description) ||
+        (r.source === "manual" && r.account_id !== "vale-refeicao" && r.account_id !== "vale-alimentacao" &&
+          group === "investimentos");
+  return { internal, group, groupSource };
+}
 
-  if (r.user_group && isGroupKey(r.user_group)) return { internal, group: r.user_group, groupSource: "user" };
+function resolveGroup(
+  r: StoredTransactionRow,
+  rules: Map<string, GroupKey>,
+): { group: GroupKey; groupSource: Transaction["groupSource"] } {
+  if (r.user_group && isGroupKey(r.user_group)) return { group: r.user_group, groupSource: "user" };
   const ruled = rules.get(normalizeDescription(r.description));
-  if (ruled) return { internal, group: ruled, groupSource: "rule" };
-  return { internal, group: autoGroup(r.category, r.account_id), groupSource: "auto" };
+  if (ruled) return { group: ruled, groupSource: "rule" };
+  const auto = autoGroup(r.category, r.account_id, r.description);
+  // Entrada manual sem palavra-chave (ex.: "Pagamento do cliente") e renda.
+  if (auto === "outros" && r.source === "manual" && r.amount_cents > 0) return { group: "renda", groupSource: "auto" };
+  return { group: auto, groupSource: "auto" };
 }
 
 function toTransaction(r: StoredTransactionRow, rules: Map<string, GroupKey>): Transaction {

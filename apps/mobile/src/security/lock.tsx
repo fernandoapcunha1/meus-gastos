@@ -100,7 +100,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
 
   const unlockWithBio = useCallback(async () => {
     const r = await LocalAuthentication.authenticateAsync({
-      promptMessage: "Desbloquear Meus Gastos",
+      promptMessage: "Desbloquear Minhas Finanças",
       cancelLabel: "Usar PIN",
       disableDeviceFallback: true,
     });

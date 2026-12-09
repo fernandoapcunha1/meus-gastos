@@ -30,7 +30,7 @@ export default function Scan() {
     busy.current = true;
     const pair = parsePair(data);
     if (!pair) {
-      setMessage("Esse QR nao e o do Meus Gastos. Tente de novo.");
+      setMessage("Esse QR nao e o do app Minhas Finanças. Tente de novo.");
       busy.current = false;
       return;
     }

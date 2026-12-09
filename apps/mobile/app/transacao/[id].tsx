@@ -1,7 +1,7 @@
 import { categoryLabel, GROUPS, type GroupKey } from "@meus-gastos/shared";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
-import { useAccounts, usePatchTransaction, useSimilarCount, useTransaction } from "../../src/api/hooks";
+import { useAccounts, useDeleteManual, usePatchTransaction, useSimilarCount, useTransaction } from "../../src/api/hooks";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, IconBubble, Money } from "../../src/components/ui";
 import { fullDate } from "../../src/format";
@@ -19,6 +19,8 @@ export default function TransacaoDetalhe() {
   const accounts = useAccounts();
   const similar = useSimilarCount(id);
   const patch = usePatchTransaction();
+  const remove = useDeleteManual();
+  const router = useRouter();
 
   if (tx.error) return <ErrorState error={tx.error} onRetry={() => void tx.refetch()} />;
   if (!tx.data || !accounts.data) return <Loading />;
@@ -45,8 +47,22 @@ export default function TransacaoDetalhe() {
   const sourceText = {
     user: "escolhido por voce",
     rule: "pela sua regra para essa descricao",
-    auto: t.category ? `automatico (Pluggy: ${categoryLabel(t.category)})` : "automatico",
+    auto: t.category ? `automatico (Pluggy: ${categoryLabel(t.category)})` : "automatico (pela descricao)",
   }[t.groupSource];
+
+  const confirmDelete = () =>
+    Alert.alert("Apagar lancamento?", `${t.description} · ${money(t.amount)}`, [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Apagar",
+        style: "destructive",
+        onPress: () =>
+          remove.mutate(t.id, {
+            onSuccess: () => router.back(),
+            onError: (e) => Alert.alert("Nao apagou", e.message),
+          }),
+      },
+    ]);
 
   return (
     <>
@@ -109,6 +125,15 @@ export default function TransacaoDetalhe() {
             <Divider />
             <Pressable onPress={() => save({ group: null })} style={styles.reset}>
               <Text style={styles.resetText}>Voltar a categoria automatica</Text>
+            </Pressable>
+          </>
+        ) : null}
+
+        {t.source === "manual" ? (
+          <>
+            <Divider />
+            <Pressable onPress={confirmDelete} style={styles.reset}>
+              <Text style={[styles.resetText, { color: colors.expense }]}>Apagar lancamento</Text>
             </Pressable>
           </>
         ) : null}

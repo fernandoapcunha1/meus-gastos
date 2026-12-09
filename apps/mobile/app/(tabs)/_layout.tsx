@@ -1,6 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, Tabs } from "expo-router";
+import { useAccounts } from "../../src/api/hooks";
 import { useSettings } from "../../src/api/settings";
+import { useData } from "../../src/data/store";
 import { Loading } from "../../src/components/states";
 import type { IconName } from "../../src/components/ui";
 import { colors } from "../../src/theme";
@@ -9,15 +11,20 @@ const tabs: { name: string; title: string; icon: IconName; iconActive: IconName 
   { name: "index", title: "Inicio", icon: "home-outline", iconActive: "home" },
   { name: "transacoes", title: "Transacoes", icon: "list-outline", iconActive: "list" },
   { name: "cartoes", title: "Cartoes", icon: "card-outline", iconActive: "card" },
-  { name: "vales", title: "Vales", icon: "ticket-outline", iconActive: "ticket" },
+  { name: "contas", title: "Contas", icon: "wallet-outline", iconActive: "wallet" },
   { name: "metas", title: "Metas", icon: "flag-outline", iconActive: "flag" },
 ];
 
 export default function TabsLayout() {
   const { loading, settings } = useSettings();
+  const { withoutBank } = useData();
+  const accounts = useAccounts();
   if (loading) return <Loading />;
-  // Primeiro uso (ou configuracao apagada): leva para a tela de configuracao.
-  if (!settings) return <Redirect href="/config" />;
+  // Primeiro uso (ou configuracao apagada): leva para a tela de configuracao,
+  // a nao ser que a pessoa tenha escolhido usar so com lancamentos manuais.
+  if (!settings && !withoutBank) return <Redirect href="/config" />;
+  // Sem nenhum cartao (ex.: so lancamentos manuais), a aba Cartoes some.
+  const hasCards = accounts.data?.some((a) => a.kind === "CREDIT") ?? true;
 
   return (
     <Tabs
@@ -35,6 +42,7 @@ export default function TabsLayout() {
           name={t.name}
           options={{
             title: t.title,
+            href: t.name === "cartoes" && !hasCards ? null : undefined,
             tabBarIcon: ({ color, focused, size }) => (
               <Ionicons name={focused ? t.iconActive : t.icon} color={color as string} size={size} />
             ),

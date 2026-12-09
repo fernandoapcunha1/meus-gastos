@@ -78,7 +78,7 @@ export function restoreFromBytes(raw: SQLite.SQLiteDatabase, bytes: Uint8Array):
   try {
     mem = openInMemory(bytes);
   } catch {
-    throw new Error("O arquivo nao e um banco do Meus Gastos.");
+    throw new Error("O arquivo nao e um banco do app Minhas Finanças.");
   }
   try {
     const ok = mem.getFirstSync<{ integrity_check: string }>("PRAGMA integrity_check");
@@ -87,7 +87,7 @@ export function restoreFromBytes(raw: SQLite.SQLiteDatabase, bytes: Uint8Array):
     try {
       transactions = mem.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM transactions")?.n ?? 0;
     } catch {
-      throw new Error("O arquivo nao tem os dados do Meus Gastos.");
+      throw new Error("O arquivo nao tem os dados do app Minhas Finanças.");
     }
     SQLite.backupDatabaseSync({ sourceDatabase: mem, destDatabase: raw });
     raw.execSync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");

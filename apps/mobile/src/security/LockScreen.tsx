@@ -69,7 +69,7 @@ function UnlockPin() {
 
   return (
     <>
-      <Header icon="lock-closed" title="Meus Gastos" message={message} error={!!error || blocked} />
+      <Header icon="lock-closed" title="Minhas Finanças" message={message} error={!!error || blocked} />
       <Dots filled={pin.length} total={pinLength} />
       <Keypad
         disabled={blocked}

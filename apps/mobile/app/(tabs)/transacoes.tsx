@@ -10,15 +10,8 @@ import { useMoney, usePrivacy } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon, groupLabel } from "../../src/present";
 import { colors, font, radius, spacing } from "../../src/theme";
 
-type Filter = "todas" | "bradesco" | "nubank" | "cartoes" | "vales";
-
-const filters: { id: Filter; label: string }[] = [
-  { id: "todas", label: "Todas" },
-  { id: "bradesco", label: "Bradesco" },
-  { id: "nubank", label: "Nubank" },
-  { id: "cartoes", label: "Cartoes" },
-  { id: "vales", label: "Vales" },
-];
+/** "todas", "cartoes", "manuais" ou "inst:<instituicao>" (um filtro por banco conectado). */
+type Filter = string;
 
 const DAYS = 90;
 
@@ -37,6 +30,18 @@ export default function Transacoes() {
   const accounts = useAccounts();
   const txs = useTransactions({ from, limit: 5000 });
 
+  // Filtros so do que existe: um por instituicao conectada, cartoes e lancamentos manuais.
+  const filters = useMemo<{ id: Filter; label: string }[]>(() => {
+    const list = accounts.data ?? [];
+    const institutions = [...new Set(list.filter((a) => a.source === "pluggy" && a.institution).map((a) => a.institution!))];
+    return [
+      { id: "todas", label: "Todas" },
+      ...institutions.sort().map((i) => ({ id: `inst:${i}`, label: i })),
+      ...(list.some((a) => a.kind === "CREDIT") ? [{ id: "cartoes", label: "Cartoes" }] : []),
+      ...(list.some((a) => a.source === "manual") ? [{ id: "manuais", label: "Manuais" }] : []),
+    ];
+  }, [accounts.data]);
+
   const rows = useMemo<Row[]>(() => {
     if (!accounts.data || !txs.data) return [];
     const byId = Object.fromEntries(accounts.data.map((a) => [a.id, a]));
@@ -47,10 +52,9 @@ export default function Transacoes() {
         t.originalCurrency ? `${t.originalCurrency} ${(hidden ? "••••" : Math.abs(t.originalAmount ?? 0).toFixed(2))}` : null,
       ].filter(Boolean);
       const tags: Filter[] = ["todas"];
-      if (acc?.institution === "Bradesco") tags.push("bradesco");
-      if (acc?.institution === "Nubank") tags.push("nubank");
+      if (acc?.source === "pluggy" && acc.institution) tags.push(`inst:${acc.institution}`);
       if (acc?.kind === "CREDIT") tags.push("cartoes");
-      if (acc?.kind === "BENEFIT") tags.push("vales");
+      if (t.source === "manual") tags.push("manuais");
       return {
         id: t.id,
         date: t.date,

@@ -17,6 +17,7 @@ import { openLocalDatabase, restoreFromBytes } from "./db";
 const AUTO_SYNC_AFTER_MS = 60 * 60 * 1000;
 const BACKUP_EVERY_MS = 24 * 60 * 60 * 1000;
 const LAST_SYNC = "last_sync_at";
+const NO_BANK = "use_without_bank";
 
 type DataState = {
   svc: MeusGastos;
@@ -30,6 +31,9 @@ type DataState = {
   restore: (plain: Uint8Array) => { transactions: number };
   /** Backup agora (precisa da senha de backup). */
   backupNow: () => Promise<void>;
+  /** Usuario escolheu usar so com lancamentos manuais, sem conectar a Pluggy. */
+  withoutBank: boolean;
+  setWithoutBank: (v: boolean) => void;
 };
 
 const DataContext = createContext<DataState | null>(null);
@@ -56,6 +60,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [lastSyncAt, setLastSyncAt] = useState(() => svc.repo.getSetting(LAST_SYNC));
   const [lastSyncError, setLastSyncError] = useState<string>();
   const backingUp = useRef(false);
+  const [withoutBank, setWithoutBankState] = useState(() => svc.repo.getSetting(NO_BANK) === "1");
+  const setWithoutBank = useCallback(
+    (v: boolean) => {
+      svc.repo.setSetting(NO_BANK, v ? "1" : "0");
+      setWithoutBankState(v);
+    },
+    [svc],
+  );
 
   const backupNow = useCallback(async () => {
     const pass = await getPassphrase();
@@ -127,7 +139,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => setLastSyncAt(svc.repo.getSetting(LAST_SYNC)), [svc]);
 
   return (
-    <DataContext.Provider value={{ svc, raw: opened.raw, syncing, lastSyncAt, lastSyncError, runSync, restore, backupNow }}>
+    <DataContext.Provider value={{ svc, raw: opened.raw, syncing, lastSyncAt, lastSyncError, runSync, restore, backupNow, withoutBank, setWithoutBank }}>
       {children}
     </DataContext.Provider>
   );
