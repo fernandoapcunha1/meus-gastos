@@ -71,7 +71,7 @@ A API tambem sincroniza sozinha ao iniciar e a cada `SYNC_INTERVAL_HOURS` (padra
 
 ## Servidor e backup
 
-A API pode rodar 24h numa VM gratuita da Oracle, acessivel so pelo Tailscale com HTTPS: veja [docs/DEPLOY.md](docs/DEPLOY.md).
+A API pode rodar 24h numa VM da Hetzner (~€4/mes), acessivel so pelo Tailscale com HTTPS: veja [docs/DEPLOY.md](docs/DEPLOY.md).
 Backup diario criptografado com `BACKUP_PASSPHRASE` (`npm run backup`, `npm run restore`, `npm run backup:pull`).
 
 ## Dados

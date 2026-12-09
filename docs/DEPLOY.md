@@ -1,41 +1,35 @@
-# Servidor na Oracle Cloud (Always Free)
+# Servidor na Hetzner
 
-A API roda 24h numa VM gratuita da Oracle, **sem nenhuma porta aberta na internet**:
-o celular e o PC falam com ela so pela rede Tailscale, com HTTPS.
+A API roda 24h numa VM da Hetzner (CAX11, ~€4/mes), **sem nenhuma porta aberta na internet**:
+o servidor entra sozinho na sua rede Tailscale ao ser criado, e o celular e o PC falam com ele
+so por la, com HTTPS.
 
-## 1. Conta e VM (feito uma vez, no navegador)
+## 1. Tailscale: chave para o servidor entrar na rede
 
-1. Crie a conta em https://signup.cloud.oracle.com. Regiao: **Brazil East (Sao Paulo)**
-   (nao da para trocar depois). Pede cartao so para verificacao; nao faca upgrade da conta.
-2. Compute > Instances > **Create instance**:
-   - Nome `meus-gastos`; imagem **Canonical Ubuntu 24.04**.
-   - Shape: Ampere **VM.Standard.A1.Flex** com 1 OCPU e 6 GB (se der "out of capacity",
-     use **VM.Standard.E2.1.Micro**). Ambos tem o selo "Always Free".
-   - Rede: deixe criar a VCN e a sub-rede publica, com IP publico.
-   - SSH: **Generate a key pair for me** e baixe a chave privada
-     (salve em `C:\Users\<voce>\.ssh\oracle-meus-gastos.key`).
-3. Quando estiver "Running", copie o IP publico.
+Painel do Tailscale > **Settings > Keys > Generate auth key**: sem "Reusable", sem "Ephemeral",
+expiracao de 1 dia. Copie a chave (`tskey-auth-...`). Ela so serve uma vez.
 
-## 2. Tailscale na VM
+Ainda no painel: **DNS > HTTPS Certificates > Enable**.
 
-No PowerShell do PC:
+## 2. Hetzner: conta, firewall e servidor
 
-```powershell
-ssh -i $HOME\.ssh\oracle-meus-gastos.key ubuntu@<IP-PUBLICO>
-```
-
-Dentro da VM:
-
-```bash
-curl -fsSL https://tailscale.com/install.sh | sh
-sudo tailscale up --ssh --hostname=meus-gastos
-```
-
-Abra o link que aparecer e entre com a mesma conta do Tailscale. No painel
-(https://login.tailscale.com/admin):
-
-- **Machines > meus-gastos > Disable key expiry** (senao o servidor sai da rede a cada 180 dias).
-- **DNS > HTTPS Certificates > Enable**.
+1. Crie a conta em https://accounts.hetzner.com/signUp (pode pedir foto de documento) e cadastre o cartao.
+2. https://console.hetzner.cloud > **New project** `meus-gastos` > entre no projeto.
+3. **Firewalls > Create Firewall** `fechado`: **apague as regras de entrada** (SSH e ICMP)
+   e deixe sem nenhuma. Saida: deixe como esta.
+4. **Servers > Add Server**:
+   - Location: Nuremberg, Falkenstein ou Helsinki.
+   - Image: **Ubuntu 24.04**.
+   - Type: Shared vCPU > **Arm64 (Ampere) > CAX11**.
+   - Networking: **Public IPv4** e IPv6 ligados (o GitHub precisa de IPv4).
+   - SSH keys: pode pular (o e-mail com senha de root que a Hetzner manda nao serve para nada:
+     root fica desligado e a porta esta fechada).
+   - Firewalls: marque **fechado**.
+   - Cloud config: cole o conteudo de `deploy/hetzner-cloud-config.yaml`, trocando
+     `COLE_AQUI_A_AUTH_KEY_DO_TAILSCALE` pela chave do passo 1.
+   - Name: `meus-gastos` > **Create & Buy now**.
+5. Em 2 a 3 minutos o `meus-gastos` aparece em **Machines** no Tailscale.
+   Nele: **... > Disable key expiry** (senao sai da rede a cada 180 dias).
 
 ## 3. Instalar a API (do PC, pelo Tailscale)
 
@@ -53,13 +47,7 @@ cadastre-a como deploy key **somente leitura** do repositorio e rode o ultimo co
 gh repo deploy-key add <arquivo.pub> --title meus-gastos-server
 ```
 
-## 4. Fechar a VM para a internet
-
-Networking > Virtual cloud networks > (VCN) > Security > Default Security List:
-**apague a regra de entrada da porta 22**. A partir dai so o Tailscale chega na VM
-(`ssh ubuntu@meus-gastos` continua funcionando pelo Tailscale SSH).
-
-## 5. Apontar o app para o servidor
+## 4. Apontar o app para o servidor
 
 App > Configuracoes > endereco `https://meus-gastos.<sua-tailnet>.ts.net`, token em branco
 (mantem o atual) > **Testar e salvar**. No PC: pare o `npm run dev:api` e rode

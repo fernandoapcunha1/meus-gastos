@@ -1,0 +1,16 @@
+#cloud-config
+# Cole no campo "Cloud config" ao criar o servidor na Hetzner, trocando a chave abaixo
+# por uma auth key do Tailscale (uso unico). O servidor entra sozinho na sua rede Tailscale;
+# com o firewall sem regras de entrada, nada fica exposto na internet.
+users:
+  - name: ubuntu
+    groups: sudo
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+disable_root: true
+ssh_pwauth: false
+package_update: true
+runcmd:
+  - curl -fsSL https://tailscale.com/install.sh | sh
+  - tailscale up --auth-key=COLE_AQUI_A_AUTH_KEY_DO_TAILSCALE --ssh --hostname=meus-gastos

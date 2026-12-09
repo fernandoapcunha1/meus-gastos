@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara (ou atualiza) o servidor Ubuntu do Meus Gastos. Idempotente: pode rodar de novo.
+# Prepara (ou atualiza) o servidor Ubuntu do Meus Gastos (Hetzner, usuario ubuntu criado pelo cloud-config). Idempotente: pode rodar de novo.
 # Do PC:  ssh ubuntu@meus-gastos 'bash -s' -- git@github.com:<voce>/meus-gastos.git < deploy/server-setup.sh
 # Antes: copiar o .env (e opcionalmente o banco) para ~/meus-gastos-env/ no servidor.
 set -euo pipefail
