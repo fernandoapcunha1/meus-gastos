@@ -38,6 +38,7 @@ export default function Importar() {
       ]);
     } catch (e) {
       setBusy(undefined);
+      console.error("Importacao falhou:", e);
       Alert.alert("Nao importou", e instanceof Error ? e.message : String(e));
     }
   };

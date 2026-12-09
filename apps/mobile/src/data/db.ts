@@ -2,7 +2,6 @@
  * Banco SQLite do proprio celular (expo-sqlite), com o mesmo schema e as mesmas migrations da API.
  */
 import { migrate, type SqlDb, type SqlParams } from "@meus-gastos/core";
-import { File } from "expo-file-system";
 import * as SQLite from "expo-sqlite";
 
 export const DB_NAME = "meus-gastos.db";
@@ -36,7 +35,7 @@ export function adapt(db: SQLite.SQLiteDatabase): SqlDb {
   };
 }
 
-export function openLocalDatabase(): { raw: SQLite.SQLiteDatabase; db: SqlDb } {
+function openAndMigrate(): { raw: SQLite.SQLiteDatabase; db: SqlDb } {
   const raw = SQLite.openDatabaseSync(DB_NAME);
   raw.execSync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   const db = adapt(raw);
@@ -44,38 +43,57 @@ export function openLocalDatabase(): { raw: SQLite.SQLiteDatabase; db: SqlDb } {
   return { raw, db };
 }
 
-function dbFile(suffix = ""): File {
-  const dir = String(SQLite.defaultDatabaseDirectory);
-  return new File(dir.startsWith("file://") ? dir : `file://${dir}`, `${DB_NAME}${suffix}`);
+/**
+ * Abre o banco do celular. Se ele estiver ilegivel (ex.: interrompido no meio de uma troca),
+ * recria vazio para o app abrir; os dados voltam pela importacao/backup ou pela Pluggy.
+ */
+export function openLocalDatabase(): { raw: SQLite.SQLiteDatabase; db: SqlDb; recreated: boolean } {
+  try {
+    return { ...openAndMigrate(), recreated: false };
+  } catch (error) {
+    console.error("Banco local ilegivel, recriando:", error);
+    try {
+      SQLite.deleteDatabaseSync(DB_NAME);
+    } catch {
+      // ja nao existe ou esta inacessivel; tenta abrir mesmo assim
+    }
+    return { ...openAndMigrate(), recreated: true };
+  }
 }
 
-/** Confere se os bytes sao um banco do Meus Gastos antes de usar (sem tocar no banco atual). */
-export function checkDatabaseBytes(bytes: Uint8Array): { transactions: number } {
+/** Abre os bytes de um backup em memoria (sem tocar no banco do app). */
+function openInMemory(bytes: Uint8Array): SQLite.SQLiteDatabase {
   // Banco em memoria nao suporta WAL: na copia, marca o cabecalho como journal normal (bytes 18-19).
   const copy = new Uint8Array(bytes);
   if (copy.length > 19 && (copy[18] === 2 || copy[19] === 2)) copy[18] = copy[19] = 1;
-  const mem = SQLite.deserializeDatabaseSync(copy);
+  return SQLite.deserializeDatabaseSync(copy);
+}
+
+/**
+ * Troca o conteudo do banco do app pelo de um backup, sem fechar nem apagar arquivos:
+ * confere o backup em memoria e copia com a API de backup do SQLite (tudo ou nada).
+ */
+export function restoreFromBytes(raw: SQLite.SQLiteDatabase, bytes: Uint8Array): { transactions: number } {
+  let mem: SQLite.SQLiteDatabase;
+  try {
+    mem = openInMemory(bytes);
+  } catch {
+    throw new Error("O arquivo nao e um banco do Meus Gastos.");
+  }
   try {
     const ok = mem.getFirstSync<{ integrity_check: string }>("PRAGMA integrity_check");
     if (ok?.integrity_check !== "ok") throw new Error("O banco do backup esta corrompido.");
-    const n = mem.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM transactions");
-    return { transactions: n?.n ?? 0 };
-  } catch (e) {
-    if (e instanceof Error && e.message.includes("corrompido")) throw e;
-    throw new Error("O arquivo nao tem os dados do Meus Gastos.");
+    let transactions = 0;
+    try {
+      transactions = mem.getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM transactions")?.n ?? 0;
+    } catch {
+      throw new Error("O arquivo nao tem os dados do Meus Gastos.");
+    }
+    SQLite.backupDatabaseSync({ sourceDatabase: mem, destDatabase: raw });
+    raw.execSync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+    migrate(adapt(raw));
+    return { transactions };
   } finally {
     mem.closeSync();
   }
-}
-
-/** Troca o banco do celular pelos bytes de um backup. Feche e reabra o banco em volta disto. */
-export function replaceDatabaseFile(raw: SQLite.SQLiteDatabase, bytes: Uint8Array): void {
-  raw.closeSync();
-  for (const suffix of ["", "-wal", "-shm"]) {
-    const f = dbFile(suffix);
-    if (f.exists) f.delete();
-  }
-  const target = dbFile();
-  target.create({ intermediates: true });
-  target.write(bytes);
 }

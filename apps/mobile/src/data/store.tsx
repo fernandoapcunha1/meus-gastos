@@ -9,10 +9,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import type { SQLiteDatabase } from "expo-sqlite";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AppState } from "react-native";
+import { Alert, AppState } from "react-native";
 import { useSettings, type PluggySettings } from "../api/settings";
 import { createBackup, getPassphrase, hasRecentBackup } from "./backup";
-import { checkDatabaseBytes, openLocalDatabase, replaceDatabaseFile } from "./db";
+import { openLocalDatabase, restoreFromBytes } from "./db";
 
 const AUTO_SYNC_AFTER_MS = 60 * 60 * 1000;
 const BACKUP_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -41,8 +41,7 @@ export function pluggyClient(s: PluggySettings): PluggyClient {
 export function DataProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
   const qc = useQueryClient();
-  const [dbVersion, setDbVersion] = useState(0);
-  const opened = useMemo(() => openLocalDatabase(), [dbVersion]);
+  const [opened] = useState(() => openLocalDatabase());
   const svc = useMemo(
     () =>
       new MeusGastos({
@@ -108,14 +107,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const restore = useCallback(
     (plain: Uint8Array) => {
-      const info = checkDatabaseBytes(plain);
-      replaceDatabaseFile(opened.raw, plain);
-      setDbVersion((v) => v + 1);
-      qc.clear();
+      const info = restoreFromBytes(opened.raw, plain);
+      setLastSyncAt(svc.repo.getSetting(LAST_SYNC));
+      void qc.invalidateQueries();
       return info;
     },
-    [opened, qc],
+    [opened, svc, qc],
   );
+
+  useEffect(() => {
+    if (opened.recreated) {
+      Alert.alert(
+        "Dados do celular recriados",
+        "O banco do celular estava ilegivel e foi recriado. Importe os dados de novo em Configuracoes (QR do PC ou backup).",
+      );
+    }
+  }, [opened]);
 
   useEffect(() => setLastSyncAt(svc.repo.getSetting(LAST_SYNC)), [svc]);
 
