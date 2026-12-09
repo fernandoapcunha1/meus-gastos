@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
     marginBottom: spacing.sm,
   },
-  sectionAction: { color: colors.primary, fontWeight: "600", fontSize: 14 },
+  sectionAction: { color: colors.accent, fontWeight: "600", fontSize: 14 },
   bubble: { alignItems: "center", justifyContent: "center" },
   row: { flexDirection: "row", alignItems: "center", paddingVertical: spacing.md, gap: spacing.md },
   rowText: { flex: 1, gap: 2 },

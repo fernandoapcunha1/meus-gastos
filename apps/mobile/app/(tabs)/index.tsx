@@ -141,7 +141,7 @@ export default function Inicio() {
           <Card>
             {topCategories.map((c, i) => (
               <View key={c.category} style={[styles.catRow, i > 0 && { marginTop: spacing.md }]}>
-                <IconBubble name={categoryIcon(c.category)} color={colors.primary} size={34} />
+                <IconBubble name={categoryIcon(c.category)} color={colors.accent} size={34} />
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={styles.catTop}>
                     <Text style={font.body}>{categoryLabel(c.category)}</Text>
@@ -201,5 +201,5 @@ const styles = StyleSheet.create({
   catTop: { flexDirection: "row", justifyContent: "space-between" },
   catValue: { fontSize: 14, fontWeight: "600", color: colors.text },
   barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted, overflow: "hidden" },
-  barFill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  barFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
 });
