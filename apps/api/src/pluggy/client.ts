@@ -1,5 +1,6 @@
 import type {
   PluggyAccount,
+  PluggyCursorPage,
   PluggyItem,
   PluggyPage,
   PluggyTransaction,
@@ -8,7 +9,6 @@ import type {
 const BASE_URL = "https://api.pluggy.ai";
 // A apiKey da Pluggy vale 2h; renovamos antes para evitar corrida no vencimento.
 const KEY_TTL_MS = 110 * 60 * 1000;
-const PAGE_SIZE = 500;
 
 export type PluggyClientOptions = {
   clientId: string;
@@ -52,30 +52,29 @@ export class PluggyClient {
     return page.results;
   }
 
-  /** Busca todas as paginas de transacoes de uma conta no periodo informado. */
+  /**
+   * Busca todas as transacoes de uma conta no periodo informado (datas yyyy-mm-dd).
+   * Usa GET /v2/transactions, paginado por cursor: segue `next` ate vir null.
+   * O v1 (GET /transactions com page/pageSize) foi descontinuado pela Pluggy.
+   */
   async listTransactions(
     accountId: string,
     range: { from?: string; to?: string } = {},
   ): Promise<PluggyTransaction[]> {
     const all: PluggyTransaction[] = [];
-    let page = 1;
-    let totalPages = 1;
+    let after: string | undefined;
 
     do {
-      const data = await this.request<PluggyPage<PluggyTransaction>>(
-        "/transactions",
-        {
-          accountId,
-          from: range.from,
-          to: range.to,
-          page: String(page),
-          pageSize: String(PAGE_SIZE),
-        },
+      const data = await this.request<PluggyCursorPage<PluggyTransaction>>(
+        "/v2/transactions",
+        { accountId, dateFrom: range.from, dateTo: range.to, after },
       );
       all.push(...data.results);
-      totalPages = data.totalPages;
-      page += 1;
-    } while (page <= totalPages);
+      // `after` e opaco: so extraimos do `next` devolvido, sem montar nem decodificar.
+      after = data.next
+        ? (new URLSearchParams(data.next).get("after") ?? undefined)
+        : undefined;
+    } while (after);
 
     return all;
   }

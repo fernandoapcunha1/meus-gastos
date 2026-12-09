@@ -9,7 +9,7 @@ App privado de financas pessoais: Bradesco e Nubank via Pluggy (Open Finance), A
 ## Fases
 
 - [x] 0. Fundacao: monorepo, protecao de segredos, CI
-- [ ] 1. Pluggy: cliente e rotas prontos; falta validar com as contas reais
+- [x] 1. Pluggy: validado com Bradesco e Nubank (via MeuPluggy), transacoes pelo /v2 com cursor
 - [ ] 2. Banco de dados e sincronizacao incremental (sem duplicar)
 - [ ] 3. Alelo: lancamento manual e importacao de CSV
 - [ ] 4. App: inicio, transacoes, cartoes, orcamento

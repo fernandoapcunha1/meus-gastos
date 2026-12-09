@@ -35,3 +35,9 @@ export type PluggyPage<T> = {
   page: number;
   results: T[];
 };
+
+/** Pagina por cursor (ex.: GET /v2/transactions). `next` e null na ultima pagina. */
+export type PluggyCursorPage<T> = {
+  results: T[];
+  next: string | null;
+};

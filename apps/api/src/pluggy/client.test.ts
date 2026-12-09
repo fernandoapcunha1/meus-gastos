@@ -31,14 +31,22 @@ describe("PluggyClient", () => {
     expect(authCalls).toHaveLength(1);
   });
 
-  it("percorre todas as paginas de transacoes", async () => {
+  it("percorre todas as paginas de transacoes seguindo o cursor do v2", async () => {
+    const seen: URL[] = [];
     const { client } = makeClient((url) => {
       if (url.pathname === "/auth") return json({ apiKey: "k" });
-      const page = Number(url.searchParams.get("page"));
-      return json({ total: 2, totalPages: 2, page, results: [{ id: `t${page}` }] });
+      seen.push(url);
+      expect(url.pathname).toBe("/v2/transactions");
+      return url.searchParams.get("after") === "c+1="
+        ? json({ results: [{ id: "t2" }], next: null })
+        : json({ results: [{ id: "t1" }], next: "?accountId=acc-1&after=c%2B1%3D" });
     });
-    const txs = await client.listTransactions("acc-1");
+    const txs = await client.listTransactions("acc-1", { from: "2026-01-01", to: "2026-01-31" });
     expect(txs.map((t) => t.id)).toEqual(["t1", "t2"]);
+    expect(seen[0].searchParams.get("dateFrom")).toBe("2026-01-01");
+    expect(seen[0].searchParams.get("dateTo")).toBe("2026-01-31");
+    expect(seen[0].searchParams.has("page")).toBe(false);
+    expect(seen[0].searchParams.has("after")).toBe(false);
   });
 
   it("renova a apiKey ao receber 401 e tenta novamente", async () => {
