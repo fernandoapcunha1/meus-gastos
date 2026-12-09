@@ -1,6 +1,7 @@
 import type { SyncResult } from "@meus-gastos/shared";
 import { inTransaction } from "./db/database.js";
 import type { Repository } from "./db/repository.js";
+import { refreshTransferPairs } from "./insights.js";
 import type { PluggyClient } from "./pluggy/client.js";
 import {
   detectInstitution, toAccountRow, toBillRow, toInvestmentRow, toItemRow, toTransactionRow,
@@ -82,6 +83,9 @@ export async function syncAll({ pluggy, repo, itemIds, now = () => new Date() }:
       result.upserted += txs.length;
     }
   }
+
+  // Transferencias entre contas proprias (saida numa, entrada na outra) viram internas.
+  inTransaction(repo.db, () => refreshTransferPairs(repo));
 
   result.finishedAt = now().toISOString();
   return result;

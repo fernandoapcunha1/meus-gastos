@@ -56,10 +56,22 @@ export type Transaction = {
   installment?: { number: number; total: number };
   source: Source;
   /**
-   * Movimentacao entre contas/aplicacoes proprias (aplicar no CDB, resgatar, pagar fatura...).
-   * Nao e gasto nem receita: fica fora de todos os totais.
+   * Movimentacao entre contas/aplicacoes proprias (aplicar no CDB, resgatar, pagar fatura,
+   * transferir entre suas contas). Nao e gasto nem receita: fica fora de todos os totais.
    */
   internal: boolean;
+  /** Grupo de categoria final (correcao do usuario > regra > automatico). */
+  group: GroupKey;
+  /** De onde veio o grupo. */
+  groupSource: "user" | "rule" | "auto";
+};
+
+/** Corpo de PATCH /api/transactions/:id. `null` volta ao automatico. */
+export type TransactionPatch = {
+  group?: GroupKey | null;
+  internal?: boolean | null;
+  /** Cria regra: todas as transacoes com a mesma descricao (normalizada) vao para `group`. */
+  applyToSimilar?: boolean;
 };
 
 /** Corpo de POST /api/manual-transactions (lancamento em vale). */
@@ -121,13 +133,17 @@ export type SyncResult = {
 
 /** GET /api/summary?month=yyyy-mm */
 export type MonthSummary = {
+  /** Entradas - gastos: quanto sobrou (guardado) no mes. */
+  saved: number;
+  /** Meta de economia mensal configurada. */
+  goal: number;
   month: string;
   /** Entradas no mes (reais, positivo), sem movimentacoes internas. */
   income: number;
   /** Gastos no mes (reais, positivo), sem movimentacoes internas; inclui vales. */
   expenses: number;
-  /** Gastos por categoria (chave original da Pluggy, ou "Vales"), do maior para o menor. */
-  byCategory: { category: string; total: number }[];
+  /** Gastos por grupo, do maior para o menor. */
+  byGroup: { group: GroupKey; total: number }[];
   /** Soma dos investimentos ativos. */
   invested: number;
   /** Soma dos saldos das contas (BANK). */
@@ -231,4 +247,108 @@ export type CardSummary = {
   lastBill?: { total: number; dueDate: string; closingDate?: string };
   /** Parcelas ja lancadas para as proximas faturas, por mes (yyyy-mm). */
   upcoming: { month: string; total: number; count: number }[];
+};
+
+/* ---------------- Grupos de categoria (proprios do app) ---------------- */
+
+export const GROUPS = {
+  moradia: { label: "Moradia", icon: "home-outline" },
+  mercado: { label: "Mercado", icon: "cart-outline" },
+  alimentacao: { label: "Alimentacao fora", icon: "restaurant-outline" },
+  transporte: { label: "Transporte", icon: "car-outline" },
+  saude: { label: "Saude", icon: "medkit-outline" },
+  lazer: { label: "Lazer", icon: "happy-outline" },
+  assinaturas: { label: "Assinaturas", icon: "repeat-outline" },
+  compras: { label: "Compras", icon: "bag-handle-outline" },
+  pet: { label: "Pet", icon: "paw-outline" },
+  educacao: { label: "Educacao", icon: "school-outline" },
+  servicos: { label: "Servicos e taxas", icon: "construct-outline" },
+  transferencias: { label: "Transferencias", icon: "swap-horizontal-outline" },
+  renda: { label: "Renda", icon: "cash-outline" },
+  investimentos: { label: "Investimentos", icon: "trending-up-outline" },
+  outros: { label: "Outros", icon: "pricetag-outline" },
+} as const;
+
+export type GroupKey = keyof typeof GROUPS;
+
+export function isGroupKey(value: unknown): value is GroupKey {
+  return typeof value === "string" && Object.hasOwn(GROUPS, value);
+}
+
+/** Categoria da Pluggy -> grupo do app. Categoria desconhecida vai para "outros". */
+const PLUGGY_TO_GROUP: Record<string, GroupKey> = {
+  Housing: "moradia", Electricity: "moradia", Water: "moradia", Gas: "moradia",
+  Internet: "moradia", Telecommunications: "moradia", Houseware: "moradia", Insurance: "moradia",
+  Groceries: "mercado",
+  "Eating out": "alimentacao", "Food delivery": "alimentacao", "Food and drinks": "alimentacao",
+  "Taxi and ride-hailing": "transporte", Transportation: "transporte", "Gas stations": "transporte",
+  Parking: "transporte",
+  Pharmacy: "saude", Healthcare: "saude", Optometry: "saude", "Wellness and fitness": "saude",
+  Leisure: "lazer", "Cinema, theater and concerts": "lazer", Gaming: "lazer", Travel: "lazer",
+  Gambling: "lazer", "Sports goods": "lazer",
+  "Music streaming": "assinaturas", "Video streaming": "assinaturas", "Digital services": "assinaturas",
+  Shopping: "compras", Clothing: "compras", "Office supplies": "compras", Bookstore: "compras",
+  "Pet supplies and vet": "pet",
+  School: "educacao",
+  Services: "servicos", "Bank fees": "servicos", "Credit card fees": "servicos",
+  "Tax on financial operations": "servicos", "Interests charged": "servicos",
+  "Late payment and overdraft costs": "servicos", "Loans and financing": "servicos",
+  Transfers: "transferencias", "Transfer - PIX": "transferencias", "Transfer - Bank Slip": "transferencias",
+  "Third party transfer - TED": "transferencias", "Same person transfer": "transferencias",
+  Salary: "renda", "Proceeds interests and dividends": "renda", Cashback: "renda",
+  // Como saida, sao impostos/taxas do MEI e contribuicao de previdencia privada.
+  "Entrepreneurial activities": "servicos", Pension: "investimentos",
+  Investments: "investimentos", "Fixed income": "investimentos", "Credit card payment": "transferencias",
+};
+
+/** Vales sem categoria: Refeicao -> Alimentacao fora, Alimentacao -> Mercado. */
+export function autoGroup(category: string | null | undefined, accountId?: string): GroupKey {
+  if (category && PLUGGY_TO_GROUP[category]) return PLUGGY_TO_GROUP[category];
+  if (accountId === "vale-refeicao") return "alimentacao";
+  if (accountId === "vale-alimentacao") return "mercado";
+  return "outros";
+}
+
+/**
+ * Descricao normalizada para regras: maiusculas, sem acentos, sem numeros e sem "DOCTO".
+ * "UBER *TRIP 1234" e "Uber *Trip 9876" viram a mesma regra.
+ */
+export function normalizeDescription(description: string): string {
+  return description
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/DOCTO:?/g, " ")
+    .replace(/[0-9]+/g, " ")
+    .replace(/[^A-Z*&|/ ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[*&|/ ]+|[*&|/ ]+$/g, "");
+}
+
+/** GET /api/savings: um item por mes, do mais antigo para o mais recente. */
+export type SavingsMonth = {
+  month: string;
+  income: number;
+  expenses: number;
+  saved: number;
+  goal: number;
+  /** saved >= goal */
+  hit: boolean;
+  /** Mes atual (ainda em andamento). */
+  current: boolean;
+};
+
+/** GET /api/recurring: gastos que se repetem todo mes. */
+export type RecurringExpense = {
+  /** Descricao normalizada (chave). */
+  key: string;
+  description: string;
+  group: GroupKey;
+  /** Valor medio mensal (positivo). */
+  average: number;
+  lastAmount: number;
+  lastDate: string;
+  /** Em quantos dos ultimos meses apareceu. */
+  months: number;
+  accountId: string;
 };

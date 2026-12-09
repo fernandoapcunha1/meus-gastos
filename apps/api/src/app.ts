@@ -1,8 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance } from "fastify";
-import type { NewManualTransaction, SyncResult } from "@meus-gastos/shared";
+import { GROUPS, type NewManualTransaction, type SyncResult, type TransactionPatch } from "@meus-gastos/shared";
 import type { Config } from "./config.js";
 import type { Repository } from "./db/repository.js";
+import { recurringExpenses, savingsHistory } from "./insights.js";
 import { createManualTransaction, ManualEntryError } from "./manual.js";
 import { PluggyClient, PluggyError } from "./pluggy/client.js";
 import { toItemStatus } from "./pluggy/mappers.js";
@@ -114,6 +115,74 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
     },
     async (request) => repo.listTransactions(request.query),
   );
+
+  // Correcao manual de grupo / interno, com opcao de regra para as parecidas.
+  app.patch<{ Params: { id: string }; Body: TransactionPatch }>(
+    "/api/transactions/:id",
+    {
+      schema: {
+        body: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            group: { anyOf: [{ type: "string", enum: Object.keys(GROUPS) }, { type: "null" }] },
+            internal: { type: ["boolean", "null"] },
+            applyToSimilar: { type: "boolean" },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const updated = repo.patchTransaction(request.params.id, request.body);
+      if (!updated) return reply.code(404).send({ error: "Transacao nao encontrada." });
+      return updated;
+    },
+  );
+
+  app.get<{ Params: { id: string } }>("/api/transactions/:id", async (request, reply) => {
+    const t = repo.getTransaction(request.params.id);
+    return t ?? reply.code(404).send({ error: "Transacao nao encontrada." });
+  });
+
+  app.get<{ Params: { id: string } }>("/api/transactions/:id/similar", async (request) => ({
+    count: repo.countSimilar(request.params.id),
+  }));
+
+  // Meta de economia mensal.
+  app.get("/api/goal", async () => ({ monthly: repo.getSavingsGoal() }));
+  app.put<{ Body: { monthly: number } }>(
+    "/api/goal",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["monthly"],
+          additionalProperties: false,
+          properties: { monthly: { type: "number", minimum: 0, maximum: 10_000_000 } },
+        },
+      },
+    },
+    async (request) => {
+      repo.setSavingsGoal(request.body.monthly);
+      return { monthly: repo.getSavingsGoal() };
+    },
+  );
+
+  app.get<{ Querystring: { months?: number } }>(
+    "/api/savings",
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: { months: { type: "integer", minimum: 1, maximum: 36 } },
+        },
+      },
+    },
+    async (request) => savingsHistory(repo, request.query.months ?? 12),
+  );
+
+  app.get("/api/recurring", async () => recurringExpenses(repo));
 
   // Uma sync por vez: chamadas simultaneas recebem o resultado da que ja esta rodando.
   let running: Promise<SyncResult> | undefined;

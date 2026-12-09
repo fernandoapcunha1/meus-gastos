@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAccounts, useCards, useTransactions } from "../../src/api/hooks";
@@ -5,12 +6,13 @@ import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, SectionHeader, TransactionRow } from "../../src/components/ui";
 import { dayLabel, fullDate, money, monthKeyLabel } from "../../src/format";
-import { accountColor, accountLabel, categoryIcon } from "../../src/present";
+import { accountColor, accountLabel, groupIcon } from "../../src/present";
 import { colors, radius, spacing } from "../../src/theme";
 
 const DAYS = 45;
 
 export default function Cartoes() {
+  const router = useRouter();
   const accounts = useAccounts();
   const summaries = useCards();
   const cards = (accounts.data ?? []).filter((a) => a.kind === "CREDIT");
@@ -139,13 +141,14 @@ export default function Cartoes() {
             <View key={t.id}>
               {i > 0 ? <Divider /> : null}
               <TransactionRow
-                icon={categoryIcon(t.category)}
+                icon={groupIcon(t.group)}
                 iconColor={color}
                 title={t.description}
                 subtitle={[dayLabel(t.date), t.originalCurrency ? `${t.originalCurrency} ${Math.abs(t.originalAmount ?? 0).toFixed(2)}` : null].filter(Boolean).join(" · ")}
                 amount={t.amount}
                 badge={t.status === "PENDING" && !t.internal ? "pendente" : undefined}
                 internal={t.internal}
+                onPress={() => router.push(`/transacao/${encodeURIComponent(t.id)}`)}
               />
             </View>
           ))}

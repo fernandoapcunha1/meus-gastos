@@ -39,14 +39,18 @@ export function IconBubble({ name, color, size = 40 }: { name: IconName; color: 
   );
 }
 
-export function TransactionRow({ icon, iconColor, title, subtitle, amount, badge, onLongPress, internal }: {
+export function TransactionRow({ icon, iconColor, title, subtitle, amount, badge, onPress, onLongPress, internal }: {
   icon: IconName; iconColor: string; title: string; subtitle?: string; amount: number;
-  badge?: string; onLongPress?: () => void;
+  badge?: string; onPress?: () => void; onLongPress?: () => void;
   /** Movimentacao interna (aplicacao, resgate, fatura): cinza e sem cor de gasto/receita. */
   internal?: boolean;
 }) {
   return (
-    <Pressable onLongPress={onLongPress} style={({ pressed }) => [styles.row, pressed && onLongPress && { opacity: 0.6 }]}>
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      style={({ pressed }) => [styles.row, pressed && (onPress || onLongPress) && { opacity: 0.6 }]}
+    >
       <IconBubble name={icon} color={internal ? colors.textSubtle : iconColor} />
       <View style={styles.rowText}>
         <Text style={font.body} numberOfLines={1}>{title}</Text>

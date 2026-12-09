@@ -130,4 +130,27 @@ export const migrations: string[] = [
   -- Forca a proxima sync a buscar todo o historico de novo, para preencher bill_month.
   DELETE FROM sync_state;
   `,
+
+  /* 6: correcoes do usuario, regras de categoria, configuracoes e pares de transferencia */ `
+  -- Grupo escolhido pelo usuario para esta transacao (sobrepoe regra e mapeamento automatico).
+  ALTER TABLE transactions ADD COLUMN user_group TEXT;
+  -- 1 = usuario marcou como interna; 0 = marcou como NAO interna; NULL = automatico.
+  ALTER TABLE transactions ADD COLUMN user_internal INTEGER;
+  -- 1 = detectada como transferencia entre contas proprias (saida numa, entrada na outra).
+  ALTER TABLE transactions ADD COLUMN paired_internal INTEGER NOT NULL DEFAULT 0;
+
+  -- "Sempre que a descricao (normalizada) for X, o grupo e Y."
+  CREATE TABLE category_rules (
+    pattern    TEXT PRIMARY KEY,
+    group_key  TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  -- Meta inicial de economia mensal, em centavos (R$ 3.000). Editavel pelo app.
+  INSERT INTO settings (key, value) VALUES ('savings_goal_cents', '300000');
+  `,
 ];

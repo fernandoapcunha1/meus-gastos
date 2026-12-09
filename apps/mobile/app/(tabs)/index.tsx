@@ -1,5 +1,4 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { categoryLabel } from "@meus-gastos/shared";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAccounts, useCards, useInvestments, useSummary, useTransactions } from "../../src/api/hooks";
@@ -7,7 +6,7 @@ import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow } from "../../src/components/ui";
 import { dayLabel, fullDate, money, monthLabel, rateLabel } from "../../src/format";
-import { accountColor, accountLabel, categoryIcon, institutionColor } from "../../src/present";
+import { accountColor, accountLabel, groupIcon, groupLabel, institutionColor } from "../../src/present";
 import { colors, font, radius, spacing } from "../../src/theme";
 
 export default function Inicio() {
@@ -48,8 +47,9 @@ export default function Inicio() {
   const vales = accounts.data.filter((a) => a.kind === "BENEFIT");
   const accountById = Object.fromEntries(accounts.data.map((a) => [a.id, a]));
   const billByCard = Object.fromEntries(cardSummaries.data.map((c) => [c.accountId, c]));
-  const topCategories = s.byCategory.slice(0, 6);
-  const maxCategory = topCategories[0]?.total ?? 1;
+  const topGroups = s.byGroup.slice(0, 6);
+  const maxGroup = topGroups[0]?.total ?? 1;
+  const goalPct = s.goal > 0 ? Math.min(Math.max(s.saved / s.goal, 0), 1) : 0;
 
   return (
     <Screen
@@ -85,6 +85,24 @@ export default function Inicio() {
           <Text style={[styles.gridValue, { color: colors.expense }]}>{money(s.expenses)}</Text>
         </Card>
       </View>
+
+      <Pressable onPress={() => router.push("/metas")}>
+        <Card style={{ marginTop: spacing.md, gap: spacing.sm }}>
+          <View style={styles.goalTop}>
+            <Text style={font.caption}>Guardado no mes</Text>
+            <Text style={font.caption}>meta {money(s.goal)}</Text>
+          </View>
+          <Text style={[styles.gridValue, { color: s.saved >= s.goal ? colors.income : s.saved < 0 ? colors.expense : colors.text }]}>
+            {money(s.saved)}
+          </Text>
+          <View style={styles.barTrack}>
+            <View style={[styles.barFill, { width: `${goalPct * 100}%`, backgroundColor: s.saved >= s.goal ? colors.income : colors.accent }]} />
+          </View>
+          <Text style={styles.gridHint}>
+            {s.saved >= s.goal ? "Meta batida!" : `Faltam ${money(s.goal - s.saved)} para a meta`}
+          </Text>
+        </Card>
+      </Pressable>
 
       {investments.data.length > 0 ? (
         <>
@@ -135,20 +153,20 @@ export default function Inicio() {
         ))}
       </View>
 
-      {topCategories.length > 0 ? (
+      {topGroups.length > 0 ? (
         <>
           <SectionHeader title="Para onde foi o dinheiro" />
           <Card>
-            {topCategories.map((c, i) => (
-              <View key={c.category} style={[styles.catRow, i > 0 && { marginTop: spacing.md }]}>
-                <IconBubble name={categoryIcon(c.category)} color={colors.accent} size={34} />
+            {topGroups.map((g, i) => (
+              <View key={g.group} style={[styles.catRow, i > 0 && { marginTop: spacing.md }]}>
+                <IconBubble name={groupIcon(g.group)} color={colors.accent} size={34} />
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={styles.catTop}>
-                    <Text style={font.body}>{categoryLabel(c.category)}</Text>
-                    <Text style={styles.catValue}>{money(c.total)}</Text>
+                    <Text style={font.body}>{groupLabel(g.group)}</Text>
+                    <Text style={styles.catValue}>{money(g.total)}</Text>
                   </View>
                   <View style={styles.barTrack}>
-                    <View style={[styles.barFill, { width: `${(c.total / maxCategory) * 100}%` }]} />
+                    <View style={[styles.barFill, { width: `${(g.total / maxGroup) * 100}%` }]} />
                   </View>
                 </View>
               </View>
@@ -165,10 +183,11 @@ export default function Inicio() {
             <View key={t.id}>
               {i > 0 ? <Divider /> : null}
               <TransactionRow
-                icon={categoryIcon(t.category)}
+                icon={groupIcon(t.group)}
                 iconColor={accountColor(acc)}
                 title={t.description}
                 subtitle={`${accountLabel(acc)} · ${dayLabel(t.date)}`}
+                onPress={() => router.push(`/transacao/${encodeURIComponent(t.id)}`)}
                 amount={t.amount}
                 badge={t.status === "PENDING" && !t.internal ? "pendente" : undefined}
                 internal={t.internal}
@@ -197,6 +216,7 @@ const styles = StyleSheet.create({
   gridHint: { fontSize: 12, color: colors.textSubtle },
   invRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.md },
   invValue: { fontSize: 15, fontWeight: "700", color: colors.text },
+  goalTop: { flexDirection: "row", justifyContent: "space-between" },
   catRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   catTop: { flexDirection: "row", justifyContent: "space-between" },
   catValue: { fontSize: 14, fontWeight: "600", color: colors.text },

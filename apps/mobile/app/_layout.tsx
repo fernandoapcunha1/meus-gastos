@@ -18,6 +18,8 @@ export default function RootLayout() {
           <Stack.Screen name="novo-vale" options={{ presentation: "modal", title: "Novo lancamento" }} />
           <Stack.Screen name="config" options={{ title: "Configuracoes" }} />
           <Stack.Screen name="scan" options={{ title: "Escanear QR do PC" }} />
+          <Stack.Screen name="transacao/[id]" options={{ title: "Transacao" }} />
+          <Stack.Screen name="meta" options={{ presentation: "modal", title: "Meta de economia" }} />
         </Stack>
       </SettingsProvider>
     </QueryClientProvider>

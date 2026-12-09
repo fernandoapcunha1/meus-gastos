@@ -1,5 +1,6 @@
 import type {
-  Account, CardSummary, Investment, MonthSummary, NewManualTransaction, SyncResult, Transaction,
+  Account, CardSummary, Investment, MonthSummary, NewManualTransaction, RecurringExpense, SavingsMonth,
+  SyncResult, Transaction, TransactionPatch,
 } from "@meus-gastos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
@@ -86,6 +87,57 @@ export function useSync() {
   const invalidate = useInvalidateAll();
   return useMutation({
     mutationFn: () => api.send<SyncResult>("POST", "/api/sync"),
+    onSuccess: invalidate,
+  });
+}
+
+export function useTransaction(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["transaction", id],
+    queryFn: () => api.get<Transaction>(`/api/transactions/${encodeURIComponent(id)}`),
+    enabled: api.enabled,
+  });
+}
+
+export function useSimilarCount(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["similar", id],
+    queryFn: () => api.get<{ count: number }>(`/api/transactions/${encodeURIComponent(id)}/similar`),
+    enabled: api.enabled,
+  });
+}
+
+export function usePatchTransaction() {
+  const api = useApi();
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: TransactionPatch }) =>
+      api.send<Transaction>("PATCH", `/api/transactions/${encodeURIComponent(id)}`, patch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSavings(months = 12) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["savings", months],
+    queryFn: () => api.get<SavingsMonth[]>(`/api/savings?months=${months}`),
+    enabled: api.enabled,
+  });
+}
+
+export function useRecurring() {
+  const api = useApi();
+  return useQuery({ queryKey: ["recurring"], queryFn: () => api.get<RecurringExpense[]>("/api/recurring"), enabled: api.enabled });
+}
+
+export function useSetGoal() {
+  const api = useApi();
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (monthly: number) => api.send<{ monthly: number }>("PUT", "/api/goal", { monthly }),
     onSuccess: invalidate,
   });
 }

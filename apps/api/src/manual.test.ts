@@ -140,11 +140,14 @@ describe("resumo do mes", () => {
     const s = repo.monthSummary("2026-12");
     expect(s.income).toBe(5000);
     expect(s.expenses).toBe(200 + 20 + 40);
-    expect(s.byCategory).toEqual([
-      { category: "Groceries", total: 200 },
-      { category: "Vales", total: 40 },
-      { category: "Taxi and ride-hailing", total: 20 },
+    expect(s.byGroup).toEqual([
+      { group: "mercado", total: 200 },
+      // Vale refeicao sem categoria cai em "Alimentacao fora".
+      { group: "alimentacao", total: 40 },
+      { group: "transporte", total: 20 },
     ]);
+    expect(s.saved).toBe(5000 - 260);
+    expect(s.goal).toBe(3000);
     expect(s.bankBalance).toBe(100);
   });
 });

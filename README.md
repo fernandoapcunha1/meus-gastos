@@ -38,10 +38,16 @@ npm run typecheck
 | `GET /health` | nao | status da API |
 | `GET /api/items` | sim | conexoes e status (direto da Pluggy) |
 | `GET /api/accounts` | sim | contas e cartoes (do banco local) |
-| `GET /api/summary?month=yyyy-mm` | sim | resumo do mes: entradas, gastos por categoria, investido, saldo em conta |
+| `GET /api/summary?month=yyyy-mm` | sim | resumo do mes: entradas, gastos por grupo, guardado vs meta, investido, saldo em conta |
 | `GET /api/cards` | sim | por cartao: fatura aberta, ultima fatura fechada e proximas faturas (parcelas futuras) |
 | `GET /api/investments?all=` | sim | investimentos ativos (do banco local); `all=true` inclui os resgatados |
 | `GET /api/transactions?accountId=&from=&to=&limit=&includeFuture=` | sim | transacoes do banco local, mais recentes primeiro; sem parcelas futuras, a menos que `includeFuture=true` |
+| `GET /api/transactions/:id` | sim | uma transacao, com grupo resolvido e origem (manual, regra, automatico) |
+| `GET /api/transactions/:id/similar` | sim | quantas outras transacoes tem a mesma descricao normalizada |
+| `PATCH /api/transactions/:id` | sim | corrige `group` e/ou `internal` (`null` volta ao automatico); `applyToSimilar: true` cria regra para as parecidas |
+| `GET /api/goal` / `PUT /api/goal` | sim | meta mensal de economia (`{ "monthly": 3000 }`) |
+| `GET /api/savings?months=` | sim | guardado por mes (entradas - gastos) e se bateu a meta |
+| `GET /api/recurring` | sim | gastos que se repetem em 3+ dos ultimos 6 meses com valor parecido |
 | `POST /api/sync` | sim | sincroniza agora e retorna as contagens |
 | `POST /api/manual-transactions` | sim | lanca credito/gasto em um vale (`vale-refeicao`, `vale-alimentacao`) |
 | `DELETE /api/manual-transactions/:id` | sim | apaga um lancamento manual (nunca transacoes da Pluggy) |
@@ -74,7 +80,13 @@ A API tambem sincroniza sozinha ao iniciar e a cada `SYNC_INTERVAL_HOURS` (padra
   transferencia entre contas proprias. Ficam fora de todos os totais; estorno no cartao abate dos gastos.
 - Cartao: o "saldo" da Pluggy e o limite usado total (inclui parcelas futuras). A fatura aberta e
   calculada pelos lancamentos ate hoje que ainda nao entraram numa fatura fechada.
-- Sincronizacao incremental: a primeira busca todo o historico; as seguintes, os ultimos 30 dias
+- Grupos: ~15 grupos proprios (moradia, mercado, alimentacao, ...) derivados da categoria da Pluggy.
+  Prioridade: correcao manual > regra (descricao normalizada) > automatico. A sync nunca apaga correcoes.
+- Transferencia entre contas proprias: entrada e saida de mesmo valor em contas diferentes em ate 2 dias
+  viram internas automaticamente (a nao ser que voce marque a transacao manualmente).
+- Meta de economia: guardado = entradas - gastos (sem internas). O historico comeca no primeiro mes em
+  que todas as contas bancarias tem dados.
+- Sincronizacao incremental: a primeira busca todo o historico; as seguintes, os ultimos 45 dias
   desde a ultima sync. Regravar a mesma transacao atualiza, nunca duplica.
 
 Enviar `Authorization: Bearer <API_TOKEN>`.

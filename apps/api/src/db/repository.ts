@@ -1,7 +1,7 @@
 import {
-  isInternal,
-  type Account, type CardSummary, type AccountKind, type Investment, type MonthSummary, type Source,
-  type Transaction, type TransactionStatus,
+  autoGroup, isGroupKey, isInternal, normalizeDescription,
+  type Account, type AccountKind, type CardSummary, type GroupKey, type Investment, type MonthSummary,
+  type Source, type Transaction, type TransactionPatch, type TransactionStatus,
 } from "@meus-gastos/shared";
 import type { Db } from "./database.js";
 
@@ -49,6 +49,13 @@ export type TransactionRow = {
   created_at: string;
   synced_at: string;
   source: Source;
+};
+
+/** Linha completa do banco: dados da Pluggy + correcoes do usuario (que a sync nunca sobrescreve). */
+export type StoredTransactionRow = TransactionRow & {
+  user_group: string | null;
+  user_internal: number | null;
+  paired_internal: number;
 };
 
 export type InvestmentRow = {
@@ -115,6 +122,7 @@ const INVESTMENT_COLUMNS = [
   "id", "item_id", "name", "type", "subtype", "status", "balance_cents", "gross_cents",
   "invested_cents", "currency", "issuer", "rate", "rate_type", "due_date", "purchase_date", "synced_at",
 ];
+// user_group, user_internal e paired_internal ficam de fora de proposito: a sync nao os sobrescreve.
 const TRANSACTION_COLUMNS = [
   "id", "account_id", "date", "description", "amount_cents", "currency",
   "original_amount_cents", "original_currency", "status", "type", "category",
@@ -195,17 +203,15 @@ export class Repository {
    */
   cardSummaries(today = todayBR()): CardSummary[] {
     const cards = this.db.prepare("SELECT id FROM accounts WHERE kind = 'CREDIT' ORDER BY name").all() as { id: string }[];
-    const txs = this.db.prepare(`SELECT amount_cents, category, description, bill_id, bill_month,
-        substr(date, 1, 10) AS day
-      FROM transactions WHERE account_id = :id`);
+    const txs = this.db.prepare("SELECT * FROM transactions WHERE account_id = :id");
+    const rules = this.rules();
     const last = this.db.prepare(`SELECT * FROM bills WHERE account_id = :id ORDER BY due_date DESC LIMIT 1`);
 
     return cards.map(({ id }) => {
       // Pagamento da fatura anterior entra no cartao como credito: e interno, nao abate a fatura aberta.
-      const rows = (txs.all({ id }) as {
-        amount_cents: number; category: string | null; description: string;
-        bill_id: string | null; bill_month: string | null; day: string;
-      }[]).filter((r) => !isInternal(r.category, r.description));
+      const rows = (txs.all({ id }) as StoredTransactionRow[])
+        .filter((r) => !resolve(r, rules).internal)
+        .map((r) => ({ ...r, day: r.date.slice(0, 10) }));
 
       const open = rows.filter((r) => r.bill_id === null && r.day <= today);
       const future = new Map<string, { cents: number; n: number }>();
@@ -261,35 +267,17 @@ export class Repository {
    * Resumo do mes (yyyy-mm):
    * - gastos = saidas de contas, cartoes e vales; estornos no cartao abatem os gastos;
    * - entradas = so dinheiro entrando nas contas (credito de vale nao conta);
-   * - movimentacoes internas (isInternal: aplicacao/resgate, fatura, entre contas) ficam fora dos dois.
+   * - movimentacoes internas (aplicacao/resgate, fatura, entre contas, correcoes do usuario)
+   *   ficam fora dos dois;
+   * - guardado = entradas - gastos.
    */
   monthSummary(month: string): MonthSummary {
-    const rows = this.db
-      .prepare(`SELECT t.amount_cents, t.category, t.description, a.kind FROM transactions t
-        JOIN accounts a ON a.id = t.account_id
-        WHERE substr(t.date, 1, 7) = :month`)
-      .all({ month }) as {
-        amount_cents: number; category: string | null; description: string; kind: AccountKind;
-      }[];
-
-    let incomeCents = 0;
-    const byCategory = new Map<string, number>();
-    for (const r of rows) {
-      if (isInternal(r.category, r.description)) continue;
-      if (r.amount_cents > 0 && r.kind === "BANK") {
-        incomeCents += r.amount_cents;
-        continue;
-      }
-      if (r.amount_cents > 0 && r.kind === "BENEFIT") continue;
-      // Saida (negativa) soma ao gasto; estorno no cartao (positivo) abate.
-      const key = r.category ?? (r.kind === "BENEFIT" ? "Vales" : "Outros");
-      byCategory.set(key, (byCategory.get(key) ?? 0) - r.amount_cents);
-    }
-
-    const categories = [...byCategory.entries()]
+    const { incomeCents, byGroup } = this.monthTotals(month);
+    const groups = [...byGroup.entries()]
       .filter(([, cents]) => cents > 0)
       .sort((a, b) => b[1] - a[1])
-      .map(([category, cents]) => ({ category, total: cents / 100 }));
+      .map(([group, cents]) => ({ group, total: cents / 100 }));
+    const expensesCents = groups.reduce((s, g) => s + Math.round(g.total * 100), 0);
     const totals = this.db
       .prepare(`SELECT
           (SELECT COALESCE(SUM(balance_cents), 0) FROM investments WHERE balance_cents > 0) AS invested,
@@ -299,11 +287,105 @@ export class Repository {
     return {
       month,
       income: incomeCents / 100,
-      expenses: categories.reduce((s, c) => s + Math.round(c.total * 100), 0) / 100,
-      byCategory: categories,
+      expenses: expensesCents / 100,
+      saved: (incomeCents - expensesCents) / 100,
+      goal: this.getSavingsGoal(),
+      byGroup: groups,
       invested: totals.invested / 100,
       bankBalance: totals.bank / 100,
     };
+  }
+
+  /** Entradas e gastos por grupo de um mes, em centavos (base do resumo e do historico da meta). */
+  monthTotals(month: string): { incomeCents: number; byGroup: Map<GroupKey, number> } {
+    const rows = this.db
+      .prepare(`SELECT t.*, a.kind FROM transactions t
+        JOIN accounts a ON a.id = t.account_id
+        WHERE substr(t.date, 1, 7) = :month`)
+      .all({ month }) as (StoredTransactionRow & { kind: AccountKind })[];
+    const rules = this.rules();
+
+    let incomeCents = 0;
+    const byGroup = new Map<GroupKey, number>();
+    for (const r of rows) {
+      const { internal, group } = resolve(r, rules);
+      if (internal) continue;
+      if (r.amount_cents > 0 && r.kind === "BANK") {
+        incomeCents += r.amount_cents;
+        continue;
+      }
+      if (r.amount_cents > 0 && r.kind === "BENEFIT") continue;
+      // Saida (negativa) soma ao gasto; estorno no cartao (positivo) abate.
+      byGroup.set(group, (byGroup.get(group) ?? 0) - r.amount_cents);
+    }
+    return { incomeCents, byGroup };
+  }
+
+  /* ---------------- Correcoes, regras e configuracoes ---------------- */
+
+  /** Regras "descricao normalizada -> grupo". */
+  rules(): Map<string, GroupKey> {
+    const rows = this.db.prepare("SELECT pattern, group_key FROM category_rules").all() as {
+      pattern: string; group_key: string;
+    }[];
+    return new Map(rows.filter((r) => isGroupKey(r.group_key)).map((r) => [r.pattern, r.group_key as GroupKey]));
+  }
+
+  /**
+   * Aplica a correcao do usuario numa transacao. `null` volta ao automatico.
+   * Com applyToSimilar + group, grava uma regra que vale para todas com a mesma descricao
+   * (inclusive as que ainda vao chegar); as correcoes individuais continuam tendo prioridade.
+   */
+  patchTransaction(id: string, patch: TransactionPatch): Transaction | undefined {
+    const row = this.stmts.getTransaction.get({ id }) as StoredTransactionRow | undefined;
+    if (!row) return undefined;
+    if (patch.group !== undefined) {
+      if (patch.applyToSimilar && patch.group !== null) {
+        this.db
+          .prepare(`INSERT INTO category_rules (pattern, group_key, created_at) VALUES (:p, :g, :at)
+            ON CONFLICT(pattern) DO UPDATE SET group_key = excluded.group_key`)
+          .run({ p: normalizeDescription(row.description), g: patch.group, at: new Date().toISOString() });
+        // A regra passa a valer para esta tambem.
+        this.db.prepare("UPDATE transactions SET user_group = NULL WHERE id = :id").run({ id });
+      } else {
+        this.db.prepare("UPDATE transactions SET user_group = :g WHERE id = :id").run({ id, g: patch.group });
+      }
+    }
+    if (patch.internal !== undefined) {
+      const value = patch.internal === null ? null : patch.internal ? 1 : 0;
+      this.db.prepare("UPDATE transactions SET user_internal = :v WHERE id = :id").run({ id, v: value });
+    }
+    return this.getTransaction(id);
+  }
+
+  /** Quantas transacoes uma regra para esta descricao afetaria. */
+  countSimilar(id: string): number {
+    const row = this.stmts.getTransaction.get({ id }) as StoredTransactionRow | undefined;
+    if (!row) return 0;
+    const pattern = normalizeDescription(row.description);
+    const all = this.db.prepare("SELECT description FROM transactions").all() as { description: string }[];
+    return all.filter((r) => normalizeDescription(r.description) === pattern).length;
+  }
+
+  getSavingsGoal(): number {
+    const row = this.db.prepare("SELECT value FROM settings WHERE key = 'savings_goal_cents'").get() as
+      | { value: string }
+      | undefined;
+    return Number(row?.value ?? 0) / 100;
+  }
+
+  setSavingsGoal(value: number): void {
+    this.db
+      .prepare(`INSERT INTO settings (key, value) VALUES ('savings_goal_cents', :v)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+      .run({ v: String(Math.round(value * 100)) });
+  }
+
+  /** Marca como internos os pares de transferencia detectados (zera os anteriores). */
+  setPairedInternal(ids: string[]): void {
+    this.db.exec("UPDATE transactions SET paired_internal = 0 WHERE paired_internal = 1");
+    const mark = this.db.prepare("UPDATE transactions SET paired_internal = 1 WHERE id = :id");
+    for (const id of ids) mark.run({ id });
   }
 
   getLastSync(accountId: string): string | undefined {
@@ -332,8 +414,8 @@ export class Repository {
   }
 
   getTransaction(id: string): Transaction | undefined {
-    const row = this.stmts.getTransaction.get({ id }) as TransactionRow | undefined;
-    return row && toTransaction(row);
+    const row = this.stmts.getTransaction.get({ id }) as StoredTransactionRow | undefined;
+    return row && toTransaction(row, this.rules());
   }
 
   /** Grava um lancamento manual novo (vale). */
@@ -406,12 +488,43 @@ export class Repository {
       .prepare(`SELECT * FROM transactions
         ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
         ORDER BY date DESC, id LIMIT :limit`)
-      .all(params) as TransactionRow[];
-    return rows.map(toTransaction);
+      .all(params) as StoredTransactionRow[];
+    const rules = this.rules();
+    return rows.map((r) => toTransaction(r, rules));
+  }
+
+  /** Todas as transacoes ate hoje desde `from` (yyyy-mm-dd), ja resolvidas, com o tipo da conta. */
+  resolvedSince(from: string): (Transaction & { kind: AccountKind })[] {
+    const rows = this.db
+      .prepare(`SELECT t.*, a.kind FROM transactions t JOIN accounts a ON a.id = t.account_id
+        WHERE substr(t.date, 1, 10) >= :from AND substr(t.date, 1, 10) <= :today ORDER BY t.date`)
+      .all({ from, today: todayBR() }) as (StoredTransactionRow & { kind: AccountKind })[];
+    const rules = this.rules();
+    return rows.map((r) => ({ ...toTransaction(r, rules), kind: r.kind }));
   }
 }
 
-function toTransaction(r: TransactionRow): Transaction {
+/**
+ * Decide se a transacao e interna e em que grupo ela cai.
+ * Prioridade: correcao do usuario > regra por descricao > deteccao automatica.
+ */
+export function resolve(
+  r: StoredTransactionRow,
+  rules: Map<string, GroupKey>,
+): { internal: boolean; group: GroupKey; groupSource: Transaction["groupSource"] } {
+  const internal =
+    r.user_internal != null
+      ? r.user_internal === 1
+      : r.paired_internal === 1 || isInternal(r.category, r.description);
+
+  if (r.user_group && isGroupKey(r.user_group)) return { internal, group: r.user_group, groupSource: "user" };
+  const ruled = rules.get(normalizeDescription(r.description));
+  if (ruled) return { internal, group: ruled, groupSource: "rule" };
+  return { internal, group: autoGroup(r.category, r.account_id), groupSource: "auto" };
+}
+
+function toTransaction(r: StoredTransactionRow, rules: Map<string, GroupKey>): Transaction {
+  const { internal, group, groupSource } = resolve(r, rules);
   return {
     id: r.id,
     accountId: r.account_id,
@@ -431,6 +544,8 @@ function toTransaction(r: TransactionRow): Transaction {
         ? { number: r.installment_number, total: r.total_installments }
         : undefined,
     source: r.source,
-    internal: isInternal(r.category, r.description),
+    internal,
+    group,
+    groupSource,
   };
 }

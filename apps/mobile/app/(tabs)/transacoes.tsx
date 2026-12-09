@@ -1,4 +1,4 @@
-import { categoryLabel } from "@meus-gastos/shared";
+import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -6,7 +6,7 @@ import { useAccounts, useTransactions } from "../../src/api/hooks";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Chip, Divider, TransactionRow, type IconName } from "../../src/components/ui";
 import { dayLabel, money } from "../../src/format";
-import { accountColor, accountLabel, categoryIcon } from "../../src/present";
+import { accountColor, accountLabel, groupIcon, groupLabel } from "../../src/present";
 import { colors, font, radius, spacing } from "../../src/theme";
 
 type Filter = "todas" | "bradesco" | "nubank" | "cartoes" | "vales";
@@ -27,6 +27,7 @@ type Row = {
 };
 
 export default function Transacoes() {
+  const router = useRouter();
   const [filter, setFilter] = useState<Filter>("todas");
   const [search, setSearch] = useState("");
   const from = useMemo(() => new Date(Date.now() - DAYS * 864e5).toISOString().slice(0, 10), []);
@@ -51,9 +52,9 @@ export default function Transacoes() {
         id: t.id,
         date: t.date,
         title: t.description,
-        subtitle: [accountLabel(acc), t.category ? categoryLabel(t.category) : null, ...extras].filter(Boolean).join(" · "),
+        subtitle: [accountLabel(acc), t.internal ? "Interno" : groupLabel(t.group), ...extras].filter(Boolean).join(" · "),
         amount: t.amount,
-        icon: categoryIcon(t.category ?? (acc?.kind === "BENEFIT" ? "Vales" : null)),
+        icon: groupIcon(t.group),
         color: accountColor(acc),
         badge: t.status === "PENDING" && !t.internal ? "pendente" : undefined,
         filters: tags,
@@ -140,6 +141,7 @@ export default function Transacoes() {
                 amount={item.amount}
                 badge={item.badge}
                 internal={item.internal}
+                onPress={() => router.push(`/transacao/${encodeURIComponent(item.id)}`)}
               />
             </View>
           )}

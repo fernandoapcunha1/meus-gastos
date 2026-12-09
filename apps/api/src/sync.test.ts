@@ -228,7 +228,7 @@ describe("cartao: parcelas futuras, fatura aberta e movimentacoes internas", () 
     const byId = Object.fromEntries(repo.listTransactions({ accountId: "acc-bank" }).map((t) => [t.id, t.internal]));
     expect(byId).toEqual({ aplic: true, resg: true, mercado: false });
     const s = repo.monthSummary(daysFromToday(-1).slice(0, 7));
-    expect(s.byCategory.find((c) => c.category === "Fixed income")).toBeUndefined();
+    expect(s.byGroup.find((g) => g.group === "investimentos")).toBeUndefined();
     expect(s.income).toBe(0);
   });
 });
