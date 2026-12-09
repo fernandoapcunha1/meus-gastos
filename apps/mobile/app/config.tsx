@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
@@ -5,6 +6,7 @@ import { testPluggy, useSync } from "../src/api/hooks";
 import { normalize, useSettings } from "../src/api/settings";
 import { Card, Segmented } from "../src/components/ui";
 import { backupDate, getPassphrase, listBackups, MIN_PASSPHRASE, setPassphrase, shareLatestBackup } from "../src/data/backup";
+import { removeDemoData, seedDemoData } from "../src/data/demo";
 import { useData } from "../src/data/store";
 import { useLock } from "../src/security/lock";
 import { makeStyles, radius, spacing, useColors, useFont, useTheme, type ThemePref } from "../src/theme";
@@ -22,7 +24,19 @@ export default function Config() {
   const font = useFont();
   const router = useRouter();
   const { settings, save, clear } = useSettings();
-  const { lastSyncAt, lastSyncError, backupNow, withoutBank, setWithoutBank } = useData();
+  const { svc, lastSyncAt, lastSyncError, backupNow, withoutBank, setWithoutBank } = useData();
+  const queryClient = useQueryClient();
+  const loadDemo = () => {
+    const { transactions } = seedDemoData(svc.repo);
+    if (!settings) setWithoutBank(true);
+    void queryClient.invalidateQueries();
+    Alert.alert("Dados de exemplo", `${transactions} lancamentos de exemplo carregados.`);
+  };
+  const clearDemo = () => {
+    removeDemoData(svc.repo);
+    void queryClient.invalidateQueries();
+    Alert.alert("Dados de exemplo", "Dados de exemplo apagados.");
+  };
   const sync = useSync();
   const lock = useLock();
   const theme = useTheme();
@@ -285,6 +299,24 @@ export default function Config() {
           </Pressable>
         ) : null}
       </Card>
+
+      {__DEV__ ? (
+        <>
+          <Text style={styles.label}>Desenvolvimento</Text>
+          <Card style={{ gap: spacing.md }}>
+            <Text style={styles.text}>
+              Simula Itau e Nubank conectados (conta, cartao, fatura, investimentos), uma conta manual e o vale,
+              com 5 meses de historico. So aparece no Expo Go, nunca no APK.
+            </Text>
+            <Pressable style={styles.buttonOutline} onPress={loadDemo}>
+              <Text style={styles.buttonOutlineText}>Carregar dados de exemplo</Text>
+            </Pressable>
+            <Pressable style={styles.buttonOutline} onPress={clearDemo}>
+              <Text style={styles.buttonOutlineText}>Apagar dados de exemplo</Text>
+            </Pressable>
+          </Card>
+        </>
+      ) : null}
 
       <Text style={styles.label}>Sobre</Text>
       <Card style={{ gap: spacing.md }}>
