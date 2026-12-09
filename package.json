@@ -18,5 +18,8 @@
     "test": "npm run test --workspace @meus-gastos/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "hooks": "git config core.hooksPath .githooks"
+  },
+  "overrides": {
+    "react": "19.3.0"
   }
 }
