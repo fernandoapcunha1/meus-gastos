@@ -1,11 +1,11 @@
 import type { SyncResult } from "@meus-gastos/shared";
-import { inTransaction } from "./db/database.js";
-import type { Repository } from "./db/repository.js";
-import { refreshTransferPairs } from "./insights.js";
-import type { PluggyClient } from "./pluggy/client.js";
+import { inTransaction } from "./db/sql";
+import type { Repository } from "./db/repository";
+import { refreshTransferPairs } from "./insights";
+import type { PluggyClient } from "./pluggy/client";
 import {
   detectInstitution, toAccountRow, toBillRow, toInvestmentRow, toItemRow, toTransactionRow,
-} from "./pluggy/mappers.js";
+} from "./pluggy/mappers";
 
 /**
  * Quantos dias antes da ultima sincronizacao buscamos de novo.

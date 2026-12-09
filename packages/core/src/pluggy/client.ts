@@ -6,11 +6,26 @@ import type {
   PluggyItem,
   PluggyPage,
   PluggyTransaction,
-} from "./types.js";
+} from "./types";
 
 const BASE_URL = "https://api.pluggy.ai";
 // A apiKey da Pluggy vale 2h; renovamos antes para evitar corrida no vencimento.
 const KEY_TTL_MS = 110 * 60 * 1000;
+const TIMEOUT_MS = 30_000;
+
+/** Monta a query string a mao: o URLSearchParams do React Native e incompleto. */
+function withQuery(url: string, query: Record<string, string | undefined>): string {
+  const parts = Object.entries(query)
+    .filter((e): e is [string, string] => e[1] !== undefined)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
+  return parts.length ? `${url}?${parts.join("&")}` : url;
+}
+
+/** Valor de `after` dentro do `next` da Pluggy (que pode ser uma URL ou so a query). */
+function afterParam(next: string): string | undefined {
+  const m = /(?:^|[?&])after=([^&]*)/.exec(next);
+  return m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : undefined;
+}
 
 export type PluggyClientOptions = {
   clientId: string;
@@ -102,9 +117,7 @@ export class PluggyClient {
       const data = await this.request<PluggyCursorPage<T>>(path, { ...query, after });
       all.push(...data.results);
       // `after` e opaco: so extraimos do `next` devolvido, sem montar nem decodificar.
-      after = data.next
-        ? (new URLSearchParams(data.next).get("after") ?? undefined)
-        : undefined;
+      after = data.next ? afterParam(data.next) : undefined;
     } while (after);
     return all;
   }
@@ -121,7 +134,7 @@ export class PluggyClient {
   }
 
   private async authenticate(): Promise<string> {
-    const response = await this.fetchImpl(`${this.baseUrl}/auth`, {
+    const response = await this.fetchWithTimeout(`${this.baseUrl}/auth`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -140,17 +153,28 @@ export class PluggyClient {
     return apiKey;
   }
 
+  /** Sem resposta em 30s, desiste (no celular a rede pode simplesmente sumir). */
+  private async fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      return await this.fetchImpl(url, { ...init, signal: controller.signal });
+    } catch (error) {
+      if (controller.signal.aborted) throw new PluggyError("A Pluggy nao respondeu a tempo.", 0);
+      throw new PluggyError("Sem conexao com a Pluggy. Confira a internet.", 0);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private async request<T>(
     path: string,
     query: Record<string, string | undefined> = {},
   ): Promise<T> {
-    const url = new URL(`${this.baseUrl}${path}`);
-    for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined) url.searchParams.set(key, value);
-    }
+    const url = withQuery(`${this.baseUrl}${path}`, query);
 
     const send = async () =>
-      this.fetchImpl(url, {
+      this.fetchWithTimeout(url, {
         headers: { "X-API-KEY": await this.getApiKey() },
       });
 

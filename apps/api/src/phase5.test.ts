@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import type { Config } from "./config.js";
 import { openDatabase } from "./db/database.js";
-import { Repository, todayBR } from "./db/repository.js";
-import { addMonths, recurringExpenses, refreshTransferPairs, savingsHistory } from "./insights.js";
-import type { PluggyClient } from "./pluggy/client.js";
-import type { PluggyAccount, PluggyTransaction } from "./pluggy/types.js";
-import { syncAll } from "./sync.js";
+import { Repository, todayBR } from "@meus-gastos/core";
+import { addMonths, recurringExpenses, refreshTransferPairs, savingsHistory } from "@meus-gastos/core";
+import type { PluggyClient } from "@meus-gastos/core";
+import type { PluggyAccount, PluggyTransaction } from "@meus-gastos/core";
+import { syncAll } from "@meus-gastos/core";
 
 const config: Config = {
   host: "127.0.0.1", port: 0, apiToken: "t".repeat(40), dbPath: ":memory:", syncIntervalHours: 0, backup: { dir: "backups", keep: 30 },

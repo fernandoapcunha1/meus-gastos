@@ -7,8 +7,8 @@ import {
   type RecurringExpense,
   type SavingsMonth,
 } from "@meus-gastos/shared";
-import type { Db } from "./db/database.js";
-import { todayBR, type Repository, type StoredTransactionRow } from "./db/repository.js";
+import type { Db } from "./db/sql";
+import { todayBR, type Repository, type StoredTransactionRow } from "./db/repository";
 
 /** "2026-12" -> "2026-11" (ou +n meses). */
 export function addMonths(month: string, n: number): string {

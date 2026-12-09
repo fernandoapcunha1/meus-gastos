@@ -2,12 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance } from "fastify";
 import { GROUPS, type NewManualTransaction, type SyncResult, type TransactionPatch } from "@meus-gastos/shared";
 import type { Config } from "./config.js";
-import type { Repository } from "./db/repository.js";
-import { recurringExpenses, savingsHistory } from "./insights.js";
-import { createManualTransaction, ManualEntryError } from "./manual.js";
-import { PluggyClient, PluggyError } from "./pluggy/client.js";
-import { toItemStatus } from "./pluggy/mappers.js";
-import { syncAll } from "./sync.js";
+import { ManualEntryError, MeusGastos, PluggyError, type PluggyClient, type Repository } from "@meus-gastos/core";
 
 function tokensMatch(received: string, expected: string): boolean {
   const a = Buffer.from(received);
@@ -21,6 +16,8 @@ export type AppDeps = {
 };
 
 export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInstance {
+  // Toda a logica fica no nucleo (@meus-gastos/core); aqui so a casca HTTP.
+  const svc = new MeusGastos({ repo, pluggy, itemIds: config.pluggy.itemIds });
   const app = Fastify({
     logger: {
       level: "info",
@@ -56,13 +53,10 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
 
   app.get("/health", async () => ({ status: "ok" }));
 
-  app.get("/api/items", async () => {
-    const items = await Promise.all(config.pluggy.itemIds.map((id) => pluggy.getItem(id)));
-    return items.map(toItemStatus);
-  });
+  app.get("/api/items", async () => svc.items());
 
   // Contas e transacoes saem do banco local (rapido, sem gastar chamadas a Pluggy).
-  app.get("/api/accounts", async () => repo.listAccounts());
+  app.get("/api/accounts", async () => svc.accounts());
 
   app.get<{ Querystring: { month?: string } }>(
     "/api/summary",
@@ -75,10 +69,10 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
         },
       },
     },
-    async (request) => repo.monthSummary(request.query.month ?? new Date().toISOString().slice(0, 7)),
+    async (request) => svc.summary(request.query.month ?? new Date().toISOString().slice(0, 7)),
   );
 
-  app.get("/api/cards", async () => repo.cardSummaries());
+  app.get("/api/cards", async () => svc.cards());
 
   app.get<{ Querystring: { all?: boolean } }>(
     "/api/investments",
@@ -91,7 +85,7 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
         },
       },
     },
-    async (request) => repo.listInvestments({ all: request.query.all }),
+    async (request) => svc.investments(request.query.all),
   );
 
   app.get<{
@@ -113,7 +107,7 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
         },
       },
     },
-    async (request) => repo.listTransactions(request.query),
+    async (request) => svc.transactions(request.query),
   );
 
   // Correcao manual de grupo / interno, com opcao de regra para as parecidas.
@@ -132,24 +126,17 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
         },
       },
     },
-    async (request, reply) => {
-      const updated = repo.patchTransaction(request.params.id, request.body);
-      if (!updated) return reply.code(404).send({ error: "Transacao nao encontrada." });
-      return updated;
-    },
+    async (request) => svc.patchTransaction(request.params.id, request.body),
   );
 
-  app.get<{ Params: { id: string } }>("/api/transactions/:id", async (request, reply) => {
-    const t = repo.getTransaction(request.params.id);
-    return t ?? reply.code(404).send({ error: "Transacao nao encontrada." });
-  });
+  app.get<{ Params: { id: string } }>("/api/transactions/:id", async (request) => svc.transaction(request.params.id));
 
   app.get<{ Params: { id: string } }>("/api/transactions/:id/similar", async (request) => ({
-    count: repo.countSimilar(request.params.id),
+    count: svc.similarCount(request.params.id),
   }));
 
   // Meta de economia mensal.
-  app.get("/api/goal", async () => ({ monthly: repo.getSavingsGoal() }));
+  app.get("/api/goal", async () => ({ monthly: svc.goal() }));
   app.put<{ Body: { monthly: number } }>(
     "/api/goal",
     {
@@ -162,10 +149,7 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
         },
       },
     },
-    async (request) => {
-      repo.setSavingsGoal(request.body.monthly);
-      return { monthly: repo.getSavingsGoal() };
-    },
+    async (request) => ({ monthly: svc.setGoal(request.body.monthly) }),
   );
 
   app.get<{ Querystring: { months?: number } }>(
@@ -179,19 +163,13 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
         },
       },
     },
-    async (request) => savingsHistory(repo, request.query.months ?? 12),
+    async (request) => svc.savings(request.query.months ?? 12),
   );
 
-  app.get("/api/recurring", async () => recurringExpenses(repo));
+  app.get("/api/recurring", async () => svc.recurring());
 
-  // Uma sync por vez: chamadas simultaneas recebem o resultado da que ja esta rodando.
-  let running: Promise<SyncResult> | undefined;
-  app.decorate("runSync", () => {
-    running ??= syncAll({ pluggy, repo, itemIds: config.pluggy.itemIds }).finally(() => {
-      running = undefined;
-    });
-    return running;
-  });
+  // Uma sync por vez (o servico reaproveita a que ja esta rodando).
+  app.decorate("runSync", () => svc.sync());
 
   app.post("/api/sync", async () => app.runSync());
 
@@ -215,13 +193,11 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
         },
       },
     },
-    async (request, reply) => reply.code(201).send(createManualTransaction(repo, request.body)),
+    async (request, reply) => reply.code(201).send(svc.createManual(request.body)),
   );
 
   app.delete<{ Params: { id: string } }>("/api/manual-transactions/:id", async (request, reply) => {
-    if (!repo.deleteManualTransaction(request.params.id)) {
-      return reply.code(404).send({ error: "Lancamento manual nao encontrado." });
-    }
+    svc.deleteManual(request.params.id);
     return reply.code(204).send();
   });
 

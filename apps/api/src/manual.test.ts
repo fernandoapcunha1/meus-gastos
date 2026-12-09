@@ -6,11 +6,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import type { Config } from "./config.js";
 import { openDatabase } from "./db/database.js";
-import { migrations } from "./db/migrations.js";
-import { Repository } from "./db/repository.js";
-import type { PluggyClient } from "./pluggy/client.js";
-import { createManualTransaction } from "./manual.js";
-import { syncAll } from "./sync.js";
+import { migrations } from "@meus-gastos/core";
+import { Repository } from "@meus-gastos/core";
+import type { PluggyClient } from "@meus-gastos/core";
+import { createManualTransaction } from "@meus-gastos/core";
+import { syncAll } from "@meus-gastos/core";
 
 const config: Config = {
   host: "127.0.0.1", port: 0, apiToken: "t".repeat(40), dbPath: ":memory:", syncIntervalHours: 0, backup: { dir: "backups", keep: 30 },

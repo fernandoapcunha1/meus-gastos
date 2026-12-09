@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
+import { decryptBackup, encryptBackup } from "@meus-gastos/core";
 import { createBackup, decrypt, encrypt, hasRecentBackup, listBackups } from "./backup.js";
 
 const PASS = "senha-de-teste-longa";
@@ -56,5 +58,17 @@ describe("createBackup", () => {
 
   it("sem backups, nao ha backup recente", () => {
     expect(hasRecentBackup(tempDir(), 60_000)).toBe(false);
+  });
+});
+
+describe("compatibilidade PC <-> celular", () => {
+  it("backup do PC abre com o codigo do celular e vice-versa", async () => {
+    const plain = Buffer.from("SQLite format 3 dados de teste");
+    const doPc = encrypt(plain, PASS);
+    expect(Buffer.from(await decryptBackup(doPc, PASS)).equals(plain)).toBe(true);
+
+    const doCelular = await encryptBackup(plain, PASS, (n) => randomBytes(n));
+    expect(decrypt(Buffer.from(doCelular), PASS).equals(plain)).toBe(true);
+    await expect(decryptBackup(doCelular, "senha-errada-qualquer")).rejects.toThrow(/Senha errada/);
   });
 });

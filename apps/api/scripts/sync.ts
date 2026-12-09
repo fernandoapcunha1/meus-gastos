@@ -5,9 +5,9 @@
  */
 import { loadConfig } from "../src/config.js";
 import { openDatabase } from "../src/db/database.js";
-import { Repository } from "../src/db/repository.js";
-import { PluggyClient } from "../src/pluggy/client.js";
-import { syncAll } from "../src/sync.js";
+import { Repository } from "@meus-gastos/core";
+import { PluggyClient } from "@meus-gastos/core";
+import { syncAll } from "@meus-gastos/core";
 
 const config = loadConfig();
 const db = openDatabase(config.dbPath);

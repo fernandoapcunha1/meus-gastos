@@ -7,7 +7,8 @@
   "workspaces": [
     "apps/mobile",
     "apps/api",
-    "packages/shared"
+    "packages/shared",
+    "packages/core"
   ],
   "scripts": {
     "dev:api": "npm run dev --workspace @meus-gastos/api",

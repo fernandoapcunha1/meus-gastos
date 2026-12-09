@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { PluggyClient, PluggyError } from "./client.js";
-import { detectInstitution } from "./mappers.js";
-import type { PluggyAccount } from "./types.js";
+import { PluggyClient, PluggyError } from "@meus-gastos/core";
+import { detectInstitution } from "@meus-gastos/core";
+import type { PluggyAccount } from "@meus-gastos/core";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

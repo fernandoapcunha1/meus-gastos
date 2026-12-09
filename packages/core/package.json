@@ -1,0 +1,17 @@
+{
+  "name": "@meus-gastos/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@meus-gastos/shared": "0.1.0",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.0"
+  }
+}

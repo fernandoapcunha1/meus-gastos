@@ -5,7 +5,7 @@
  * Imprime apenas contagens e nomes de instituicao, sem valores nem descricoes.
  */
 import { loadConfig } from "../src/config.js";
-import { PluggyClient } from "../src/pluggy/client.js";
+import { PluggyClient } from "@meus-gastos/core";
 
 const config = loadConfig();
 const pluggy = new PluggyClient({

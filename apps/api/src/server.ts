@@ -2,8 +2,8 @@ import { buildApp } from "./app.js";
 import { createBackup, hasRecentBackup } from "./backup.js";
 import { loadConfig } from "./config.js";
 import { openDatabase } from "./db/database.js";
-import { Repository } from "./db/repository.js";
-import { PluggyClient } from "./pluggy/client.js";
+import { Repository } from "@meus-gastos/core";
+import { PluggyClient } from "@meus-gastos/core";
 
 const config = loadConfig();
 const pluggy = new PluggyClient({

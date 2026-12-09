@@ -1,6 +1,6 @@
 import type { AccountKind, ItemStatus } from "@meus-gastos/shared";
-import type { AccountRow, BillRow, InvestmentRow, ItemRow, TransactionRow } from "../db/repository.js";
-import type { PluggyAccount, PluggyBill, PluggyInvestment, PluggyItem, PluggyTransaction } from "./types.js";
+import type { AccountRow, BillRow, InvestmentRow, ItemRow, TransactionRow } from "../db/repository";
+import type { PluggyAccount, PluggyBill, PluggyInvestment, PluggyItem, PluggyTransaction } from "./types";
 
 /** Converte reais (float da Pluggy) para centavos inteiros. */
 export function toCents(value: number): number {

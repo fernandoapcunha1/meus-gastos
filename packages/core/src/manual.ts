@@ -1,7 +1,13 @@
-import { randomUUID } from "node:crypto";
 import type { NewManualTransaction, Transaction } from "@meus-gastos/shared";
-import type { Repository } from "./db/repository.js";
-import { toCents } from "./pluggy/mappers.js";
+import type { Repository } from "./db/repository";
+import { toCents } from "./pluggy/mappers";
+
+/** Node e navegadores tem crypto.randomUUID; no celular o app passa o do expo-crypto. */
+function defaultId(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (!c?.randomUUID) throw new Error("Sem gerador de id: passe newId.");
+  return c.randomUUID();
+}
 
 export class ManualEntryError extends Error {
   constructor(
@@ -21,6 +27,7 @@ export function createManualTransaction(
   repo: Repository,
   input: NewManualTransaction,
   now: () => Date = () => new Date(),
+  newId: () => string = defaultId,
 ): Transaction {
   const account = repo.getAccount(input.accountId);
   if (!account) throw new ManualEntryError("Conta nao encontrada.", 404);
@@ -33,7 +40,7 @@ export function createManualTransaction(
 
   const at = now().toISOString();
   return repo.insertManualTransaction({
-    id: `manual-${randomUUID()}`,
+    id: `manual-${newId()}`,
     account_id: account.id,
     // Meio-dia UTC: a data nao muda de dia em nenhum fuso do Brasil.
     date: `${input.date}T12:00:00.000Z`,

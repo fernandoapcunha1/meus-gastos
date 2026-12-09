@@ -3,7 +3,7 @@ import {
   type Account, type AccountKind, type CardSummary, type GroupKey, type Investment, type MonthSummary,
   type Source, type Transaction, type TransactionPatch, type TransactionStatus,
 } from "@meus-gastos/shared";
-import type { Db } from "./database.js";
+import type { Db } from "./sql";
 
 export type ItemRow = {
   id: string;

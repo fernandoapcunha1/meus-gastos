@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { openDatabase } from "./db/database.js";
-import { Repository, todayBR } from "./db/repository.js";
-import type { PluggyAccount, PluggyBill, PluggyInvestment, PluggyTransaction } from "./pluggy/types.js";
-import { syncAll, type SyncDeps } from "./sync.js";
+import { Repository, todayBR } from "@meus-gastos/core";
+import type { PluggyAccount, PluggyBill, PluggyInvestment, PluggyTransaction } from "@meus-gastos/core";
+import { syncAll, type SyncDeps } from "@meus-gastos/core";
 
 const bank: PluggyAccount = {
   id: "acc-bank", itemId: "item-1", type: "BANK", subtype: "CHECKING_ACCOUNT",

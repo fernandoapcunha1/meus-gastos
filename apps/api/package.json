@@ -15,6 +15,7 @@
     "backup:pull": "tsx --env-file-if-exists=../../.env scripts/backup-pull.ts"
   },
   "dependencies": {
+    "@meus-gastos/core": "0.1.0",
     "@meus-gastos/shared": "0.1.0",
     "fastify": "^5.0.0"
   },

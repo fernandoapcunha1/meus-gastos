@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import type { Config } from "./config.js";
 import { openDatabase } from "./db/database.js";
-import { Repository } from "./db/repository.js";
-import type { PluggyClient } from "./pluggy/client.js";
+import { Repository } from "@meus-gastos/core";
+import type { PluggyClient } from "@meus-gastos/core";
 
 const config: Config = {
   host: "127.0.0.1",
