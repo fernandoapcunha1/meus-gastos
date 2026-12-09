@@ -5,11 +5,13 @@ import { useAccounts, useCards, useInvestments, useSummary, useTransactions } fr
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow } from "../../src/components/ui";
-import { dayLabel, fullDate, money, monthLabel, rateLabel } from "../../src/format";
+import { dayLabel, fullDate, monthLabel, rateLabel } from "../../src/format";
+import { useMoney } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon, groupLabel, institutionColor } from "../../src/present";
 import { colors, font, radius, spacing } from "../../src/theme";
 
 export default function Inicio() {
+  const money = useMoney();
   const router = useRouter();
   const summary = useSummary();
   const accounts = useAccounts();

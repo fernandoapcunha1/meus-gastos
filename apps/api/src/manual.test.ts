@@ -146,7 +146,9 @@ describe("resumo do mes", () => {
       { group: "alimentacao", total: 40 },
       { group: "transporte", total: 20 },
     ]);
-    expect(s.saved).toBe(5000 - 260);
+    // Guardado = aplicado - resgatado (a aplicacao de 3000).
+    expect(s.saved).toBe(3000);
+    expect(s.applied).toBe(3000);
     expect(s.goal).toBe(3000);
     expect(s.bankBalance).toBe(100);
   });

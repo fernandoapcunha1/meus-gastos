@@ -5,13 +5,15 @@ import { useAccounts, useRecurring, useSavings } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, SectionHeader, TransactionRow } from "../../src/components/ui";
-import { dayLabel, money, monthKeyLabel } from "../../src/format";
+import { dayLabel, monthKeyLabel } from "../../src/format";
+import { useMoney } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon, groupLabel } from "../../src/present";
 import { colors, font, radius, spacing } from "../../src/theme";
 
 const SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 export default function Metas() {
+  const money = useMoney();
   const router = useRouter();
   const savings = useSavings(12);
   const recurring = useRecurring();
@@ -60,7 +62,7 @@ export default function Metas() {
         </View>
         {current ? (
           <Text style={styles.heroSmall}>
-            Entradas {money(current.income)} · Gastos {money(current.expenses)}
+            Aplicado {money(current.applied)} · Resgatado {money(current.redeemed)}
           </Text>
         ) : null}
       </Card>
@@ -125,8 +127,8 @@ export default function Metas() {
           </View>
         ))}
         <Text style={styles.footnote}>
-          Guardado = entradas - gastos, sem aplicacoes, resgates e pagamentos de fatura. O historico comeca no
-          primeiro mes com dados de todas as contas.
+          Guardado = quanto voce aplicou nos investimentos (CDB, caixinha, previdencia...) menos o que resgatou
+          no mes. O historico comeca no primeiro mes com dados de todas as contas.
         </Text>
       </Card>
 

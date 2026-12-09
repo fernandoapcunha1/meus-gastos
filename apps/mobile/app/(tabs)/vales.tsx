@@ -6,7 +6,8 @@ import { useAccounts, useDeleteManual, useTransactions } from "../../src/api/hoo
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow, type IconName } from "../../src/components/ui";
-import { dayLabel, money } from "../../src/format";
+import { dayLabel } from "../../src/format";
+import { useMoney } from "../../src/privacy";
 import { accountColor, accountLabel, VALE_IDS } from "../../src/present";
 import { colors, radius, spacing } from "../../src/theme";
 
@@ -21,6 +22,7 @@ function spentThisMonth(txs: Transaction[]): number {
 }
 
 export default function Vales() {
+  const money = useMoney();
   const router = useRouter();
   const accounts = useAccounts();
   const refeicao = useTransactions({ accountId: VALE_IDS.refeicao, limit: 200 });

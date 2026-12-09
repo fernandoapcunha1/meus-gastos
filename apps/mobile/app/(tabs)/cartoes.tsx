@@ -5,13 +5,16 @@ import { useAccounts, useCards, useTransactions } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, SectionHeader, TransactionRow } from "../../src/components/ui";
-import { dayLabel, fullDate, money, monthKeyLabel } from "../../src/format";
+import { dayLabel, fullDate, monthKeyLabel } from "../../src/format";
+import { useMoney, usePrivacy } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon } from "../../src/present";
 import { colors, radius, spacing } from "../../src/theme";
 
 const DAYS = 45;
 
 export default function Cartoes() {
+  const money = useMoney();
+  const { hidden } = usePrivacy();
   const router = useRouter();
   const accounts = useAccounts();
   const summaries = useCards();
@@ -144,7 +147,7 @@ export default function Cartoes() {
                 icon={groupIcon(t.group)}
                 iconColor={color}
                 title={t.description}
-                subtitle={[dayLabel(t.date), t.originalCurrency ? `${t.originalCurrency} ${Math.abs(t.originalAmount ?? 0).toFixed(2)}` : null].filter(Boolean).join(" · ")}
+                subtitle={[dayLabel(t.date), t.originalCurrency ? `${t.originalCurrency} ${(hidden ? "••••" : Math.abs(t.originalAmount ?? 0).toFixed(2))}` : null].filter(Boolean).join(" · ")}
                 amount={t.amount}
                 badge={t.status === "PENDING" && !t.internal ? "pendente" : undefined}
                 internal={t.internal}

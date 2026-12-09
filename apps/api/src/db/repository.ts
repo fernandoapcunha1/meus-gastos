@@ -1,5 +1,5 @@
 import {
-  autoGroup, isGroupKey, isInternal, normalizeDescription,
+  autoGroup, isGroupKey, isInternal, isInvestmentMovement, normalizeDescription,
   type Account, type AccountKind, type CardSummary, type GroupKey, type Investment, type MonthSummary,
   type Source, type Transaction, type TransactionPatch, type TransactionStatus,
 } from "@meus-gastos/shared";
@@ -272,7 +272,7 @@ export class Repository {
    * - guardado = entradas - gastos.
    */
   monthSummary(month: string): MonthSummary {
-    const { incomeCents, byGroup } = this.monthTotals(month);
+    const { incomeCents, byGroup, appliedCents, redeemedCents } = this.monthTotals(month);
     const groups = [...byGroup.entries()]
       .filter(([, cents]) => cents > 0)
       .sort((a, b) => b[1] - a[1])
@@ -288,7 +288,9 @@ export class Repository {
       month,
       income: incomeCents / 100,
       expenses: expensesCents / 100,
-      saved: (incomeCents - expensesCents) / 100,
+      saved: (appliedCents - redeemedCents) / 100,
+      applied: appliedCents / 100,
+      redeemed: redeemedCents / 100,
       goal: this.getSavingsGoal(),
       byGroup: groups,
       invested: totals.invested / 100,
@@ -296,8 +298,13 @@ export class Repository {
     };
   }
 
-  /** Entradas e gastos por grupo de um mes, em centavos (base do resumo e do historico da meta). */
-  monthTotals(month: string): { incomeCents: number; byGroup: Map<GroupKey, number> } {
+  /**
+   * Entradas, gastos por grupo e aplicacoes/resgates de um mes, em centavos
+   * (base do resumo e do historico da meta). Guardado = aplicado - resgatado.
+   */
+  monthTotals(month: string): {
+    incomeCents: number; byGroup: Map<GroupKey, number>; appliedCents: number; redeemedCents: number;
+  } {
     const rows = this.db
       .prepare(`SELECT t.*, a.kind FROM transactions t
         JOIN accounts a ON a.id = t.account_id
@@ -306,10 +313,18 @@ export class Repository {
     const rules = this.rules();
 
     let incomeCents = 0;
+    let appliedCents = 0;
+    let redeemedCents = 0;
     const byGroup = new Map<GroupKey, number>();
     for (const r of rows) {
       const { internal, group } = resolve(r, rules);
-      if (internal) continue;
+      if (internal) {
+        if (r.kind === "BANK" && isInvestmentMovement(r.category, r.description)) {
+          if (r.amount_cents < 0) appliedCents -= r.amount_cents;
+          else redeemedCents += r.amount_cents;
+        }
+        continue;
+      }
       if (r.amount_cents > 0 && r.kind === "BANK") {
         incomeCents += r.amount_cents;
         continue;
@@ -318,7 +333,7 @@ export class Repository {
       // Saida (negativa) soma ao gasto; estorno no cartao (positivo) abate.
       byGroup.set(group, (byGroup.get(group) ?? 0) - r.amount_cents);
     }
-    return { incomeCents, byGroup };
+    return { incomeCents, byGroup, appliedCents, redeemedCents };
   }
 
   /* ---------------- Correcoes, regras e configuracoes ---------------- */

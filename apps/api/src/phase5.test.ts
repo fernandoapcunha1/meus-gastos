@@ -134,16 +134,23 @@ describe("transferencias entre contas proprias", () => {
 
 describe("meta de economia", () => {
   it("comeca em 3000, e editavel e mostra o historico com meses batidos", async () => {
-    const prev = addMonths(thisMonth, -1);
+    const prev = addMonths(thisMonth, -2);
+    const last = addMonths(thisMonth, -1);
     const { app, repo } = await setup([
       tx("s1", "brad", 6000, "SALARIO", "Salary", day(prev)),
+      tx("a1", "brad", -4000, "APLICACAO CDB", "Investments", day(prev)),
       tx("g1", "brad", -2000, "MERCADO", "Groceries", day(prev)),
-      tx("s2", "brad", 6000, "SALARIO", "Salary", day(thisMonth)),
-      tx("g2", "brad", -4000, "MERCADO", "Groceries", day(thisMonth)),
+      // Salario cai no fim do mes e e aplicado so no mes seguinte: guardado conta na aplicacao.
+      tx("s2", "brad", 6000, "SALARIO", "Salary", day(last)),
+      tx("g2", "brad", -1500, "MERCADO", "Groceries", day(last)),
+      tx("a2", "brad", -2500, "APLICACAO CDB", "Investments", day(thisMonth)),
+      tx("p2", "brad", -300, "VGBL PREVIDENCIA", "Pension", day(thisMonth)),
+      tx("r2", "brad", 800, "RESGATE CDB", "Investments", day(thisMonth)),
     ]);
     expect((await app.inject({ url: "/api/goal", headers: auth })).json()).toEqual({ monthly: 3000 });
     expect(savingsHistory(repo, 12, today).map((m) => [m.month, m.saved, m.hit, m.current])).toEqual([
       [prev, 4000, true, false],
+      [last, 0, false, false],
       [thisMonth, 2000, false, true],
     ]);
     const put = await app.inject({ method: "PUT", url: "/api/goal", headers: auth, payload: { monthly: 1500.5 } });

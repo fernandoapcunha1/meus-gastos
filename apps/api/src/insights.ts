@@ -45,13 +45,16 @@ export function savingsHistory(repo: Repository, months = 12, today = todayBR())
   for (let i = months - 1; i >= 0; i--) {
     const month = addMonths(current, -i);
     if (!first || month < first) continue;
-    const { incomeCents, byGroup } = repo.monthTotals(month);
+    const { incomeCents, byGroup, appliedCents, redeemedCents } = repo.monthTotals(month);
     const expensesCents = [...byGroup.values()].filter((c) => c > 0).reduce((s, c) => s + c, 0);
-    const saved = (incomeCents - expensesCents) / 100;
+    // Guardar = investir: o salario costuma cair num mes e ser aplicado no seguinte.
+    const saved = (appliedCents - redeemedCents) / 100;
     result.push({
       month,
       income: incomeCents / 100,
       expenses: expensesCents / 100,
+      applied: appliedCents / 100,
+      redeemed: redeemedCents / 100,
       saved,
       goal,
       hit: saved >= goal,

@@ -5,7 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAccounts, useTransactions } from "../../src/api/hooks";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Chip, Divider, TransactionRow, type IconName } from "../../src/components/ui";
-import { dayLabel, money } from "../../src/format";
+import { dayLabel } from "../../src/format";
+import { useMoney, usePrivacy } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon, groupLabel } from "../../src/present";
 import { colors, font, radius, spacing } from "../../src/theme";
 
@@ -27,6 +28,8 @@ type Row = {
 };
 
 export default function Transacoes() {
+  const money = useMoney();
+  const { hidden } = usePrivacy();
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>("todas");
   const [search, setSearch] = useState("");
@@ -41,7 +44,7 @@ export default function Transacoes() {
       const acc = byId[t.accountId];
       const extras = [
         t.installment ? `${t.installment.number}/${t.installment.total}` : null,
-        t.originalCurrency ? `${t.originalCurrency} ${Math.abs(t.originalAmount ?? 0).toFixed(2)}` : null,
+        t.originalCurrency ? `${t.originalCurrency} ${(hidden ? "••••" : Math.abs(t.originalAmount ?? 0).toFixed(2))}` : null,
       ].filter(Boolean);
       const tags: Filter[] = ["todas"];
       if (acc?.institution === "Bradesco") tags.push("bradesco");

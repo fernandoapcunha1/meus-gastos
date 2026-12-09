@@ -1,6 +1,8 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { usePrivacy } from "../privacy";
 import { colors, font, spacing } from "../theme";
 
 /** Tela padrao: area segura, titulo e conteudo rolavel. */
@@ -9,13 +11,19 @@ export function Screen({ title, subtitle, right, children, scroll = true, refres
   /** Puxar para atualizar. */
   refreshing?: boolean; onRefresh?: () => void;
 }) {
+  const { hidden, toggle } = usePrivacy();
   const header = (
     <View style={styles.header}>
       <View style={{ flex: 1 }}>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         <Text style={font.title}>{title}</Text>
       </View>
-      {right}
+      <View style={styles.actions}>
+        {right}
+        <Pressable onPress={toggle} hitSlop={10} accessibilityLabel={hidden ? "Mostrar valores" : "Ocultar valores"}>
+          <Ionicons name={hidden ? "eye-off-outline" : "eye-outline"} size={22} color={colors.textMuted} />
+        </Pressable>
+      </View>
     </View>
   );
   return (
@@ -47,5 +55,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl * 2 },
   header: { flexDirection: "row", alignItems: "flex-end", paddingTop: spacing.md, paddingBottom: spacing.sm },
+  actions: { flexDirection: "row", alignItems: "center", gap: spacing.lg, paddingBottom: 4 },
   subtitle: { fontSize: 13, fontWeight: "700", letterSpacing: 1, color: colors.primary, textTransform: "uppercase" },
 });

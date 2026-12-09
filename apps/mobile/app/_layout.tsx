@@ -3,6 +3,9 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { SettingsProvider } from "../src/api/settings";
+import { PrivacyProvider } from "../src/privacy";
+import { LockGate } from "../src/security/LockScreen";
+import { LockProvider } from "../src/security/lock";
 import { colors } from "../src/theme";
 
 export default function RootLayout() {
@@ -12,6 +15,8 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SettingsProvider>
+      <LockProvider>
+      <PrivacyProvider>
         <StatusBar style="dark" />
         <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -21,6 +26,9 @@ export default function RootLayout() {
           <Stack.Screen name="transacao/[id]" options={{ title: "Transacao" }} />
           <Stack.Screen name="meta" options={{ presentation: "modal", title: "Meta de economia" }} />
         </Stack>
+        <LockGate />
+      </PrivacyProvider>
+      </LockProvider>
       </SettingsProvider>
     </QueryClientProvider>
   );

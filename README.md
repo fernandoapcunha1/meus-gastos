@@ -38,7 +38,7 @@ npm run typecheck
 | `GET /health` | nao | status da API |
 | `GET /api/items` | sim | conexoes e status (direto da Pluggy) |
 | `GET /api/accounts` | sim | contas e cartoes (do banco local) |
-| `GET /api/summary?month=yyyy-mm` | sim | resumo do mes: entradas, gastos por grupo, guardado vs meta, investido, saldo em conta |
+| `GET /api/summary?month=yyyy-mm` | sim | resumo do mes: entradas, gastos por grupo, guardado (aplicado - resgatado) vs meta, investido, saldo em conta |
 | `GET /api/cards` | sim | por cartao: fatura aberta, ultima fatura fechada e proximas faturas (parcelas futuras) |
 | `GET /api/investments?all=` | sim | investimentos ativos (do banco local); `all=true` inclui os resgatados |
 | `GET /api/transactions?accountId=&from=&to=&limit=&includeFuture=` | sim | transacoes do banco local, mais recentes primeiro; sem parcelas futuras, a menos que `includeFuture=true` |
@@ -46,7 +46,7 @@ npm run typecheck
 | `GET /api/transactions/:id/similar` | sim | quantas outras transacoes tem a mesma descricao normalizada |
 | `PATCH /api/transactions/:id` | sim | corrige `group` e/ou `internal` (`null` volta ao automatico); `applyToSimilar: true` cria regra para as parecidas |
 | `GET /api/goal` / `PUT /api/goal` | sim | meta mensal de economia (`{ "monthly": 3000 }`) |
-| `GET /api/savings?months=` | sim | guardado por mes (entradas - gastos) e se bateu a meta |
+| `GET /api/savings?months=` | sim | guardado por mes (aplicado - resgatado) e se bateu a meta |
 | `GET /api/recurring` | sim | gastos que se repetem em 3+ dos ultimos 6 meses com valor parecido |
 | `POST /api/sync` | sim | sincroniza agora e retorna as contagens |
 | `POST /api/manual-transactions` | sim | lanca credito/gasto em um vale (`vale-refeicao`, `vale-alimentacao`) |
@@ -84,8 +84,12 @@ A API tambem sincroniza sozinha ao iniciar e a cada `SYNC_INTERVAL_HOURS` (padra
   Prioridade: correcao manual > regra (descricao normalizada) > automatico. A sync nunca apaga correcoes.
 - Transferencia entre contas proprias: entrada e saida de mesmo valor em contas diferentes em ate 2 dias
   viram internas automaticamente (a nao ser que voce marque a transacao manualmente).
-- Meta de economia: guardado = entradas - gastos (sem internas). O historico comeca no primeiro mes em
-  que todas as contas bancarias tem dados.
+- Meta de economia: guardado = aplicado em investimentos (CDB, RDB, caixinha, previdencia) - resgatado
+  no mes. Guardar e investir; o salario pode cair num mes e ser aplicado no seguinte. O historico comeca
+  no primeiro mes em que todas as contas bancarias tem dados.
+- Previdencia privada conta como movimentacao interna (dinheiro guardado), nao como gasto.
+- App: bloqueio com PIN (hash com sal no armazenamento seguro) ou digital, e botao de olho para ocultar
+  os valores.
 - Sincronizacao incremental: a primeira busca todo o historico; as seguintes, os ultimos 45 dias
   desde a ultima sync. Regravar a mesma transacao atualiza, nunca duplica.
 

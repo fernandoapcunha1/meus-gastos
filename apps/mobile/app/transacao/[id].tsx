@@ -4,13 +4,16 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "re
 import { useAccounts, usePatchTransaction, useSimilarCount, useTransaction } from "../../src/api/hooks";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, IconBubble, Money } from "../../src/components/ui";
-import { fullDate, money } from "../../src/format";
+import { fullDate } from "../../src/format";
+import { useMoney, usePrivacy } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon, groupLabel } from "../../src/present";
 import { colors, font, radius, spacing } from "../../src/theme";
 
 const GROUP_KEYS = Object.keys(GROUPS) as GroupKey[];
 
 export default function TransacaoDetalhe() {
+  const money = useMoney();
+  const { hidden } = usePrivacy();
   const { id } = useLocalSearchParams<{ id: string }>();
   const tx = useTransaction(id);
   const accounts = useAccounts();
@@ -62,7 +65,7 @@ export default function TransacaoDetalhe() {
           </Text>
           {t.installment ? <Text style={font.caption}>Parcela {t.installment.number} de {t.installment.total}</Text> : null}
           {t.originalCurrency ? (
-            <Text style={font.caption}>Valor original: {t.originalCurrency} {Math.abs(t.originalAmount ?? 0).toFixed(2)}</Text>
+            <Text style={font.caption}>Valor original: {t.originalCurrency} {(hidden ? "••••" : Math.abs(t.originalAmount ?? 0).toFixed(2))}</Text>
           ) : null}
         </Card>
 

@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps, ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { money } from "../format";
+import { useMoney } from "../privacy";
 import { colors, font, radius, spacing } from "../theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -27,6 +27,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
 export function Money({ value, size = 15, colored = true, signed = true, weight = "600" }: {
   value: number; size?: number; colored?: boolean; signed?: boolean; weight?: "400" | "600" | "700";
 }) {
+  const money = useMoney();
   const color = !colored ? colors.text : value < 0 ? colors.expense : value > 0 ? colors.income : colors.text;
   return <Text style={{ fontSize: size, fontWeight: weight, color }}>{money(value, { signed })}</Text>;
 }
@@ -45,6 +46,7 @@ export function TransactionRow({ icon, iconColor, title, subtitle, amount, badge
   /** Movimentacao interna (aplicacao, resgate, fatura): cinza e sem cor de gasto/receita. */
   internal?: boolean;
 }) {
+  const money = useMoney();
   return (
     <Pressable
       onPress={onPress}

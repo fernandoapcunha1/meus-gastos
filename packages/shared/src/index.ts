@@ -133,8 +133,10 @@ export type SyncResult = {
 
 /** GET /api/summary?month=yyyy-mm */
 export type MonthSummary = {
-  /** Entradas - gastos: quanto sobrou (guardado) no mes. */
+  /** Guardado no mes: aplicado em investimentos - resgatado. */
   saved: number;
+  applied: number;
+  redeemed: number;
   /** Meta de economia mensal configurada. */
   goal: number;
   month: string;
@@ -219,6 +221,8 @@ export const CATEGORY_PT: Record<string, string> = {
 export const INTERNAL_CATEGORIES = new Set([
   "Investments",
   "Fixed income",
+  // Previdencia privada (VGBL/PGBL): e dinheiro guardado, nao gasto.
+  "Pension",
   "Credit card payment",
   "Same person transfer",
 ]);
@@ -229,6 +233,15 @@ const INTERNAL_DESCRIPTION =
 
 export function isInternal(category?: string | null, description?: string | null): boolean {
   if (category && INTERNAL_CATEGORIES.has(category)) return true;
+  return !!description && INTERNAL_DESCRIPTION.test(description);
+}
+
+/** Categorias de aplicacao/resgate: contam como dinheiro guardado (ou retirado) no mes. */
+export const INVESTMENT_CATEGORIES = new Set(["Investments", "Fixed income", "Pension"]);
+
+/** Aplicacao ou resgate em investimento (CDB, RDB, caixinha, previdencia...). */
+export function isInvestmentMovement(category?: string | null, description?: string | null): boolean {
+  if (category && INVESTMENT_CATEGORIES.has(category)) return true;
   return !!description && INTERNAL_DESCRIPTION.test(description);
 }
 
@@ -330,6 +343,11 @@ export type SavingsMonth = {
   month: string;
   income: number;
   expenses: number;
+  /** Aplicado em investimentos no mes (inclui previdencia). */
+  applied: number;
+  /** Resgatado de investimentos no mes. */
+  redeemed: number;
+  /** applied - redeemed */
   saved: number;
   goal: number;
   /** saved >= goal */
