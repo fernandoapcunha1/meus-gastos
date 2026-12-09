@@ -95,7 +95,8 @@ export function recurringExpenses(repo: Repository, today = todayBR()): Recurrin
 
     const last = list.at(-1)!;
     result.push({
-      key: key.split("|")[1],
+      // Tudo depois do primeiro "|": a descricao tambem pode ter "|" (e nao pode virar chave repetida).
+      key: key.slice(key.indexOf("|") + 1),
       description: last.description,
       group: last.group,
       average: Math.round((perMonth.reduce((s, v) => s + v, 0) / perMonth.length) * 100) / 100,

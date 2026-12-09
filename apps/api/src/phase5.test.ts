@@ -191,4 +191,15 @@ describe("gastos recorrentes", () => {
     ]);
     expect(r[1].average).toBe(55.9);
   });
+
+  it("descricoes com '|' geram chaves distintas", async () => {
+    const months = [0, 1, 2].map((n) => addMonths(thisMonth, -n));
+    const { repo } = await setup([
+      ...months.map((m, i) => tx(`a${i}`, "brad", -50, "PAGTO | AGUA", "Water", day(m))),
+      ...months.map((m, i) => tx(`b${i}`, "brad", -90, "PAGTO | NET", "Internet", day(m))),
+    ]);
+    const keys = recurringExpenses(repo, today).map((x) => x.key);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
 });
