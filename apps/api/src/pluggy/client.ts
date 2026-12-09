@@ -1,6 +1,7 @@
 import type {
   PluggyAccount,
   PluggyCursorPage,
+  PluggyInvestment,
   PluggyItem,
   PluggyPage,
   PluggyTransaction,
@@ -54,28 +55,39 @@ export class PluggyClient {
 
   /**
    * Busca todas as transacoes de uma conta no periodo informado (datas yyyy-mm-dd).
-   * Usa GET /v2/transactions, paginado por cursor: segue `next` ate vir null.
    * O v1 (GET /transactions com page/pageSize) foi descontinuado pela Pluggy.
    */
   async listTransactions(
     accountId: string,
     range: { from?: string; to?: string } = {},
   ): Promise<PluggyTransaction[]> {
-    const all: PluggyTransaction[] = [];
-    let after: string | undefined;
+    return this.listByCursor<PluggyTransaction>("/v2/transactions", {
+      accountId,
+      dateFrom: range.from,
+      dateTo: range.to,
+    });
+  }
 
+  /** Investimentos de um item (inclusive os ja resgatados, com saldo zero). */
+  async listInvestments(itemId: string): Promise<PluggyInvestment[]> {
+    return this.listByCursor<PluggyInvestment>("/v2/investments", { itemId });
+  }
+
+  /** Endpoints /v2 paginados por cursor: segue `next` ate vir null. */
+  private async listByCursor<T>(
+    path: string,
+    query: Record<string, string | undefined>,
+  ): Promise<T[]> {
+    const all: T[] = [];
+    let after: string | undefined;
     do {
-      const data = await this.request<PluggyCursorPage<PluggyTransaction>>(
-        "/v2/transactions",
-        { accountId, dateFrom: range.from, dateTo: range.to, after },
-      );
+      const data = await this.request<PluggyCursorPage<T>>(path, { ...query, after });
       all.push(...data.results);
       // `after` e opaco: so extraimos do `next` devolvido, sem montar nem decodificar.
       after = data.next
         ? (new URLSearchParams(data.next).get("after") ?? undefined)
         : undefined;
     } while (after);
-
     return all;
   }
 

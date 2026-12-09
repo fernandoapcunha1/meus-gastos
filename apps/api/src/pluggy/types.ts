@@ -42,6 +42,31 @@ export type PluggyTransaction = {
   } | null;
 };
 
+export type PluggyInvestment = {
+  id: string;
+  itemId: string;
+  name: string;
+  /** Ex.: FIXED_INCOME, MUTUAL_FUND, EQUITY... */
+  type: string;
+  /** Ex.: CDB, LCI, TESOURO... */
+  subtype?: string | null;
+  /** ACTIVE, PENDING ou TOTAL_WITHDRAWAL (resgatado; saldo zero). */
+  status?: string | null;
+  /** Valor atual liquido. */
+  balance: number;
+  /** Valor bruto. */
+  amount?: number | null;
+  /** Valor aplicado originalmente. */
+  amountOriginal?: number | null;
+  currencyCode: string;
+  issuer?: string | null;
+  /** Taxa contratada, ex.: 102 (% do CDI) quando rateType = CDI. */
+  rate?: number | null;
+  rateType?: string | null;
+  dueDate?: string | null;
+  purchaseDate?: string | null;
+};
+
 export type PluggyPage<T> = {
   total: number;
   totalPages: number;

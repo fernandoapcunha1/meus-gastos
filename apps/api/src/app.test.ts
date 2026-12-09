@@ -22,6 +22,7 @@ const fakePluggy = {
   }),
   listAccounts: async () => [],
   listTransactions: async () => [],
+  listInvestments: async () => [],
 } as unknown as PluggyClient;
 
 const deps = () => ({ pluggy: fakePluggy, repo: new Repository(openDatabase(":memory:")) });
@@ -69,9 +70,17 @@ describe("API", () => {
     const app = buildApp(config, deps());
     const sync = await app.inject({ method: "POST", url: "/api/sync", headers: auth });
     expect(sync.statusCode).toBe(200);
-    expect(sync.json()).toMatchObject({ accounts: 0, upserted: 0, removed: 0 });
+    expect(sync.json()).toMatchObject({ accounts: 0, investments: 0, upserted: 0, removed: 0 });
     const txs = await app.inject({ url: "/api/transactions", headers: auth });
     expect(txs.json()).toEqual([]);
+  });
+
+  it("/api/investments exige token e responde lista", async () => {
+    const app = buildApp(config, deps());
+    expect((await app.inject({ url: "/api/investments" })).statusCode).toBe(401);
+    const res = await app.inject({ url: "/api/investments?all=true", headers: auth });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual([]);
   });
 
   it("POST /api/sync exige token", async () => {

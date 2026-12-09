@@ -23,6 +23,7 @@ const fakePluggy = {
     { id: "acc-bank", itemId: "item-1", type: "BANK", name: "Conta", balance: 100, currencyCode: "BRL" },
   ],
   listTransactions: async () => [],
+  listInvestments: async () => [],
 } as unknown as PluggyClient;
 
 function setup() {

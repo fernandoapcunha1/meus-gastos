@@ -20,7 +20,7 @@ try {
   const r = await syncAll({ pluggy, repo: new Repository(db), itemIds: config.pluggy.itemIds });
   const { total } = db.prepare("SELECT count(*) AS total FROM transactions").get() as { total: number };
   console.log(
-    `Sync ok: ${r.accounts} contas, ${r.upserted} transacoes recebidas, ${r.removed} pendentes removidas. Total no banco: ${total}.`,
+    `Sync ok: ${r.accounts} contas, ${r.investments} investimentos, ${r.upserted} transacoes recebidas, ${r.removed} pendentes removidas. Total no banco: ${total}.`,
   );
 } finally {
   db.close();

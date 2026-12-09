@@ -2,7 +2,7 @@
  * Dados de EXEMPLO para desenhar as telas antes de ligar na API.
  * Nada aqui e real. Sera substituido pelas chamadas a API na etapa 4.
  */
-import type { Account, Transaction } from "@meus-gastos/shared";
+import type { Account, Investment, Transaction } from "@meus-gastos/shared";
 import { colors } from "../theme";
 
 export type Institution = "bradesco" | "nubank";
@@ -14,6 +14,13 @@ export const accounts: AccountView[] = [
   { id: "nu-cc", itemId: "i2", kind: "BANK", name: "Conta Nubank", balance: 615.4, currency: "BRL", source: "pluggy", institution: "nubank" },
   { id: "brad-card", itemId: "i1", kind: "CREDIT", name: "Visa Signature", balance: 1287.9, currency: "BRL", source: "pluggy", institution: "bradesco", limit: 8000, dueDay: 10 },
   { id: "nu-card", itemId: "i2", kind: "CREDIT", name: "Nubank Platinum", balance: 2140.35, currency: "BRL", source: "pluggy", institution: "nubank", limit: 6500, dueDay: 15 },
+];
+
+export const investments: (Investment & { institution: Institution })[] = [
+  { id: "inv1", itemId: "i1", name: "CDB Bradesco Liquidez", type: "FIXED_INCOME", subtype: "CDB", balance: 18450.32, currency: "BRL", rate: 100, rateType: "CDI", institution: "bradesco" },
+  { id: "inv2", itemId: "i1", name: "CDB Bradesco 2028", type: "FIXED_INCOME", subtype: "CDB", balance: 12000, currency: "BRL", rate: 104, rateType: "CDI", dueDate: "2028-03-15T00:00:00.000Z", institution: "bradesco" },
+  { id: "inv3", itemId: "i1", name: "CDB Bradesco 2027", type: "FIXED_INCOME", subtype: "CDB", balance: 5230.1, currency: "BRL", rate: 102, rateType: "CDI", dueDate: "2027-08-01T00:00:00.000Z", institution: "bradesco" },
+  { id: "inv4", itemId: "i2", name: "Caixinha Nubank", type: "FIXED_INCOME", subtype: "CDB", balance: 1320.77, currency: "BRL", rate: 100, rateType: "CDI", institution: "nubank" },
 ];
 
 export const institutionColor: Record<Institution, string> = {

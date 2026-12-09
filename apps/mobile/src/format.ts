@@ -42,3 +42,17 @@ export function parseMoney(input: string): number {
   const normalized = clean.includes(",") ? clean.replace(/\./g, "").replace(",", ".") : clean;
   return normalized ? Number(normalized) : NaN;
 }
+
+/** "15/03/2028" */
+export function fullDate(iso: string): string {
+  const d = new Date(iso);
+  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
+}
+
+/** rate 102 + rateType "CDI" -> "102% do CDI"; "PRE" -> "12,5% a.a." */
+export function rateLabel(rate?: number, rateType?: string): string | undefined {
+  if (rate == null) return undefined;
+  const n = rate.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  if (!rateType || rateType === "PRE") return `${n}% a.a.`;
+  return `${n}% do ${rateType}`;
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openDatabase } from "./db/database.js";
 import { Repository } from "./db/repository.js";
-import type { PluggyAccount, PluggyTransaction } from "./pluggy/types.js";
+import type { PluggyAccount, PluggyInvestment, PluggyTransaction } from "./pluggy/types.js";
 import { syncAll, type SyncDeps } from "./sync.js";
 
 const bank: PluggyAccount = {
@@ -17,7 +17,7 @@ function tx(p: Partial<PluggyTransaction> & Pick<PluggyTransaction, "id" | "acco
   return { description: "x", amount: -10, currencyCode: "BRL", date: "2026-11-10T00:00:00.000Z", status: "POSTED", ...p };
 }
 
-function setup(data: Record<string, PluggyTransaction[]>) {
+function setup(data: Record<string, PluggyTransaction[]>, investments: { list: PluggyInvestment[] } = { list: [] }) {
   const repo = new Repository(openDatabase(":memory:"));
   const calls: { accountId: string; from?: string }[] = [];
   let clock = new Date("2026-12-08T12:00:00.000Z");
@@ -28,6 +28,7 @@ function setup(data: Record<string, PluggyTransaction[]>) {
       calls.push({ accountId, from: range.from });
       return data[accountId] ?? [];
     },
+    listInvestments: async () => investments.list,
   };
   const run = () => syncAll({ pluggy, repo, itemIds: ["item-1"], now: () => clock });
   return { repo, calls, run, data, setNow: (d: string) => (clock = new Date(d)) };
@@ -119,5 +120,37 @@ describe("Repository.listTransactions", () => {
     const ids = repo.listTransactions({ accountId: "acc-bank", from: "2026-11-01", to: "2026-11-30" }).map((t) => t.id);
     expect(ids).toEqual(["c", "b"]);
     expect(repo.listTransactions({ limit: 1 })).toHaveLength(1);
+  });
+});
+
+describe("investimentos", () => {
+  const cdb = (p: Partial<PluggyInvestment> & Pick<PluggyInvestment, "id">): PluggyInvestment => ({
+    itemId: "item-1", name: "CDB", type: "FIXED_INCOME", subtype: "CDB", status: "ACTIVE",
+    balance: 1000, amountOriginal: 900, currencyCode: "BRL", rate: 102, rateType: "CDI", ...p,
+  });
+
+  it("lista so os ativos, do maior para o menor", async () => {
+    const inv = { list: [
+      cdb({ id: "a", balance: 1000.5, amountOriginal: 900 }),
+      cdb({ id: "b", balance: 5000, amountOriginal: 4800.25 }),
+      cdb({ id: "resgatado", status: "TOTAL_WITHDRAWAL", balance: 0 }),
+    ] };
+    const { repo, run } = setup({}, inv);
+    const r = await run();
+    expect(r.investments).toBe(3);
+    expect(repo.listInvestments().map((i) => [i.id, i.balance, i.invested, i.rate, i.rateType])).toEqual([
+      ["b", 5000, 4800.25, 102, "CDI"],
+      ["a", 1000.5, 900, 102, "CDI"],
+    ]);
+    expect(repo.listInvestments({ all: true })).toHaveLength(3);
+  });
+
+  it("atualiza valores e remove investimentos que deixaram de vir", async () => {
+    const inv = { list: [cdb({ id: "a" }), cdb({ id: "b" })] };
+    const { repo, run } = setup({}, inv);
+    await run();
+    inv.list = [cdb({ id: "a", balance: 1010 })];
+    await run();
+    expect(repo.listInvestments().map((i) => [i.id, i.balance])).toEqual([["a", 1010]]);
   });
 });

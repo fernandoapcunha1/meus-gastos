@@ -37,6 +37,7 @@ npm run typecheck
 | `GET /health` | nao | status da API |
 | `GET /api/items` | sim | conexoes e status (direto da Pluggy) |
 | `GET /api/accounts` | sim | contas e cartoes (do banco local) |
+| `GET /api/investments?all=` | sim | investimentos ativos (do banco local); `all=true` inclui os resgatados |
 | `GET /api/transactions?accountId=&from=&to=&limit=` | sim | transacoes do banco local, mais recentes primeiro; todos os filtros opcionais |
 | `POST /api/sync` | sim | sincroniza agora e retorna as contagens |
 | `POST /api/manual-transactions` | sim | lanca credito/gasto em um vale (`vale-refeicao`, `vale-alimentacao`) |

@@ -1,6 +1,6 @@
 import type { AccountKind, ItemStatus } from "@meus-gastos/shared";
-import type { AccountRow, ItemRow, TransactionRow } from "../db/repository.js";
-import type { PluggyAccount, PluggyItem, PluggyTransaction } from "./types.js";
+import type { AccountRow, InvestmentRow, ItemRow, TransactionRow } from "../db/repository.js";
+import type { PluggyAccount, PluggyInvestment, PluggyItem, PluggyTransaction } from "./types.js";
 
 /** Converte reais (float da Pluggy) para centavos inteiros. */
 export function toCents(value: number): number {
@@ -74,5 +74,26 @@ export function toTransactionRow(
     created_at: tx.createdAt ?? syncedAt,
     synced_at: syncedAt,
     source: "pluggy",
+  };
+}
+
+export function toInvestmentRow(inv: PluggyInvestment, syncedAt: string): InvestmentRow {
+  return {
+    id: inv.id,
+    item_id: inv.itemId,
+    name: inv.name,
+    type: inv.type,
+    subtype: inv.subtype ?? null,
+    status: inv.status ?? null,
+    balance_cents: toCents(inv.balance),
+    gross_cents: inv.amount != null ? toCents(inv.amount) : null,
+    invested_cents: inv.amountOriginal != null ? toCents(inv.amountOriginal) : null,
+    currency: inv.currencyCode,
+    issuer: inv.issuer ?? null,
+    rate: inv.rate ?? null,
+    rate_type: inv.rateType ?? null,
+    due_date: inv.dueDate ?? null,
+    purchase_date: inv.purchaseDate ?? null,
+    synced_at: syncedAt,
   };
 }

@@ -1,4 +1,4 @@
-import type { Account, AccountKind, Source, Transaction, TransactionStatus } from "@meus-gastos/shared";
+import type { Account, AccountKind, Investment, Source, Transaction, TransactionStatus } from "@meus-gastos/shared";
 import type { Db } from "./database.js";
 
 export type ItemRow = {
@@ -41,6 +41,25 @@ export type TransactionRow = {
   source: Source;
 };
 
+export type InvestmentRow = {
+  id: string;
+  item_id: string;
+  name: string;
+  type: string;
+  subtype: string | null;
+  status: string | null;
+  balance_cents: number;
+  gross_cents: number | null;
+  invested_cents: number | null;
+  currency: string;
+  issuer: string | null;
+  rate: number | null;
+  rate_type: string | null;
+  due_date: string | null;
+  purchase_date: string | null;
+  synced_at: string;
+};
+
 export type TransactionFilter = {
   accountId?: string;
   /** Datas yyyy-mm-dd, inclusivas. */
@@ -61,6 +80,10 @@ const ITEM_COLUMNS = ["id", "connector", "status", "last_updated_at", "synced_at
 const ACCOUNT_COLUMNS = [
   "id", "item_id", "kind", "subtype", "name", "balance_cents", "currency", "synced_at", "source",
 ];
+const INVESTMENT_COLUMNS = [
+  "id", "item_id", "name", "type", "subtype", "status", "balance_cents", "gross_cents",
+  "invested_cents", "currency", "issuer", "rate", "rate_type", "due_date", "purchase_date", "synced_at",
+];
 const TRANSACTION_COLUMNS = [
   "id", "account_id", "date", "description", "amount_cents", "currency",
   "original_amount_cents", "original_currency", "status", "type", "category",
@@ -75,6 +98,9 @@ export class Repository {
       upsertItem: db.prepare(upsertSql("items", ITEM_COLUMNS)),
       upsertAccount: db.prepare(upsertSql("accounts", ACCOUNT_COLUMNS)),
       upsertTransaction: db.prepare(upsertSql("transactions", TRANSACTION_COLUMNS)),
+      upsertInvestment: db.prepare(upsertSql("investments", INVESTMENT_COLUMNS)),
+      investmentIds: db.prepare("SELECT id FROM investments WHERE item_id = :itemId"),
+      deleteInvestment: db.prepare("DELETE FROM investments WHERE id = :id"),
       getLastSync: db.prepare("SELECT last_synced_at FROM sync_state WHERE account_id = :id"),
       setLastSync: db.prepare(`INSERT INTO sync_state (account_id, last_synced_at)
         VALUES (:id, :at) ON CONFLICT(account_id) DO UPDATE SET last_synced_at = excluded.last_synced_at`),
@@ -99,6 +125,41 @@ export class Repository {
 
   upsertTransaction(row: TransactionRow): void {
     this.stmts.upsertTransaction.run(row);
+  }
+
+  /**
+   * Substitui os investimentos de um item pelo retrato atual da Pluggy:
+   * grava/atualiza os recebidos e apaga os que deixaram de vir.
+   */
+  replaceInvestments(itemId: string, rows: InvestmentRow[]): void {
+    const keep = new Set(rows.map((r) => r.id));
+    for (const row of rows) this.stmts.upsertInvestment.run(row);
+    for (const { id } of this.stmts.investmentIds.all({ itemId }) as { id: string }[]) {
+      if (!keep.has(id)) this.stmts.deleteInvestment.run({ id });
+    }
+  }
+
+  /** Por padrao so os ativos (saldo > 0); `all` inclui os resgatados. */
+  listInvestments({ all = false } = {}): Investment[] {
+    const rows = this.db
+      .prepare(`SELECT * FROM investments ${all ? "" : "WHERE balance_cents > 0"}
+        ORDER BY balance_cents DESC, name`)
+      .all() as InvestmentRow[];
+    return rows.map((r) => ({
+      id: r.id,
+      itemId: r.item_id,
+      name: r.name,
+      type: r.type,
+      subtype: r.subtype ?? undefined,
+      status: r.status ?? undefined,
+      balance: r.balance_cents / 100,
+      invested: r.invested_cents != null ? r.invested_cents / 100 : undefined,
+      currency: r.currency,
+      issuer: r.issuer ?? undefined,
+      rate: r.rate ?? undefined,
+      rateType: r.rate_type ?? undefined,
+      dueDate: r.due_date ?? undefined,
+    }));
   }
 
   getLastSync(accountId: string): string | undefined {

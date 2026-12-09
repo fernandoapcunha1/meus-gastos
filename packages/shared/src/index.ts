@@ -61,6 +61,31 @@ export type NewManualTransaction = {
   category?: string;
 };
 
+export type Investment = {
+  id: string;
+  itemId: string;
+  name: string;
+  /** Ex.: FIXED_INCOME */
+  type: string;
+  /** Ex.: CDB */
+  subtype?: string;
+  /** ACTIVE ou TOTAL_WITHDRAWAL (resgatado). */
+  status?: string;
+  /** Valor atual liquido, em reais. */
+  balance: number;
+  /**
+   * Valor aplicado originalmente, em reais. Nao use para calcular rendimento:
+   * apos resgates parciais ele nao bate com o saldo (validado com dados reais).
+   */
+  invested?: number;
+  currency: string;
+  issuer?: string;
+  /** Ex.: rate 102 + rateType "CDI" = 102% do CDI. */
+  rate?: number;
+  rateType?: string;
+  dueDate?: string;
+};
+
 export type ItemStatus = {
   id: string;
   connector: string;
@@ -70,6 +95,7 @@ export type ItemStatus = {
 
 export type SyncResult = {
   accounts: number;
+  investments: number;
   /** Transacoes novas ou alteradas gravadas no banco. */
   upserted: number;
   /** Transacoes pendentes que sumiram da Pluggy (viraram outra ou foram canceladas). */

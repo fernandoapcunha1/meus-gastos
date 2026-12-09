@@ -2,7 +2,7 @@ import type { SyncResult } from "@meus-gastos/shared";
 import { inTransaction } from "./db/database.js";
 import type { Repository } from "./db/repository.js";
 import type { PluggyClient } from "./pluggy/client.js";
-import { toAccountRow, toItemRow, toTransactionRow } from "./pluggy/mappers.js";
+import { toAccountRow, toInvestmentRow, toItemRow, toTransactionRow } from "./pluggy/mappers.js";
 
 /**
  * Quantos dias antes da ultima sincronizacao buscamos de novo.
@@ -13,14 +13,14 @@ export const OVERLAP_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type SyncDeps = {
-  pluggy: Pick<PluggyClient, "getItem" | "listAccounts" | "listTransactions">;
+  pluggy: Pick<PluggyClient, "getItem" | "listAccounts" | "listTransactions" | "listInvestments">;
   repo: Repository;
   itemIds: string[];
   now?: () => Date;
 };
 
 /**
- * Sincroniza itens, contas e transacoes da Pluggy para o banco local.
+ * Sincroniza itens, contas, investimentos e transacoes da Pluggy para o banco local.
  * - Primeira vez de cada conta: busca todo o historico disponivel.
  * - Depois: so a janela desde (ultima sync - OVERLAP_DAYS).
  * - Gravacao por id (upsert): repetir a sync nunca duplica.
@@ -29,16 +29,22 @@ export type SyncDeps = {
  */
 export async function syncAll({ pluggy, repo, itemIds, now = () => new Date() }: SyncDeps) {
   const startedAt = now().toISOString();
-  const result: SyncResult = { accounts: 0, upserted: 0, removed: 0, startedAt, finishedAt: "" };
+  const result: SyncResult = {
+    accounts: 0, investments: 0, upserted: 0, removed: 0, startedAt, finishedAt: "",
+  };
 
   for (const itemId of itemIds) {
     const item = await pluggy.getItem(itemId);
     const accounts = await pluggy.listAccounts(itemId);
+    const investments = await pluggy.listInvestments(itemId);
 
     inTransaction(repo.db, () => {
       repo.upsertItem(toItemRow(item, startedAt));
       for (const account of accounts) repo.upsertAccount(toAccountRow(account, startedAt));
+      // Investimentos sao poucos: guardamos sempre o retrato completo e atual.
+      repo.replaceInvestments(itemId, investments.map((i) => toInvestmentRow(i, startedAt)));
     });
+    result.investments += investments.length;
 
     for (const account of accounts) {
       const lastSync = repo.getLastSync(account.id);

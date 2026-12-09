@@ -81,4 +81,27 @@ export const migrations: string[] = [
     ('vale-refeicao', NULL, 'BENEFIT', 'MEAL', 'Alelo Refeicao', 0, 'BRL', strftime('%Y-%m-%dT%H:%M:%fZ'), 'manual'),
     ('vale-alimentacao', NULL, 'BENEFIT', 'FOOD', 'Alelo Alimentacao', 0, 'BRL', strftime('%Y-%m-%dT%H:%M:%fZ'), 'manual');
   `,
+
+  /* 3: investimentos (Pluggy) */ `
+  CREATE TABLE investments (
+    id                    TEXT PRIMARY KEY,
+    item_id               TEXT NOT NULL REFERENCES items(id),
+    name                  TEXT NOT NULL,
+    type                  TEXT NOT NULL,
+    subtype               TEXT,
+    status                TEXT,
+    -- Valor atual liquido; aplicado = valor investido originalmente.
+    balance_cents         INTEGER NOT NULL,
+    gross_cents           INTEGER,
+    invested_cents        INTEGER,
+    currency              TEXT NOT NULL,
+    issuer                TEXT,
+    rate                  REAL,
+    rate_type             TEXT,
+    due_date              TEXT,
+    purchase_date         TEXT,
+    synced_at             TEXT NOT NULL
+  );
+  CREATE INDEX investments_item ON investments (item_id);
+  `,
 ];

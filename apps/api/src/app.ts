@@ -63,6 +63,20 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
   // Contas e transacoes saem do banco local (rapido, sem gastar chamadas a Pluggy).
   app.get("/api/accounts", async () => repo.listAccounts());
 
+  app.get<{ Querystring: { all?: boolean } }>(
+    "/api/investments",
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          properties: { all: { type: "boolean" } },
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => repo.listInvestments({ all: request.query.all }),
+  );
+
   app.get<{
     Querystring: { accountId?: string; from?: string; to?: string; limit?: number };
   }>(

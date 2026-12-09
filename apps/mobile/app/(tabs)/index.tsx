@@ -2,9 +2,9 @@ import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { Screen } from "../../src/components/Screen";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow, type IconName } from "../../src/components/ui";
-import { accounts, categoryIcon, institutionColor, transactions } from "../../src/data/mock";
+import { accounts, categoryIcon, institutionColor, investments, transactions } from "../../src/data/mock";
 import { benefits, useVales } from "../../src/data/vales";
-import { dayLabel, money, monthLabel } from "../../src/format";
+import { dayLabel, fullDate, money, monthLabel, rateLabel } from "../../src/format";
 import { colors, font, radius, spacing } from "../../src/theme";
 
 function isThisMonth(iso: string) {
@@ -18,6 +18,7 @@ export default function Inicio() {
   const vales = useVales();
 
   const bankBalance = accounts.filter((a) => a.kind === "BANK").reduce((s, a) => s + a.balance, 0);
+  const invested = investments.reduce((s, i) => s + i.balance, 0);
   const monthTxs = transactions.filter((t) => isThisMonth(t.date));
   const income = monthTxs.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
   const valeExpenses = vales.entries.filter((e) => e.kind === "expense" && isThisMonth(e.date));
@@ -41,19 +42,49 @@ export default function Inicio() {
   return (
     <Screen title="Meus Gastos" subtitle={monthLabel(new Date())}>
       <Card style={styles.hero}>
-        <Text style={styles.heroLabel}>Saldo nas contas</Text>
-        <Text style={styles.heroValue}>{money(bankBalance)}</Text>
+        <Text style={styles.heroLabel}>Total investido</Text>
+        <Text style={styles.heroValue}>{money(invested)}</Text>
         <View style={styles.heroStats}>
           <View style={styles.heroStat}>
-            <Text style={styles.heroStatLabel}>Entradas no mes</Text>
-            <Text style={styles.heroStatValue}>{money(income)}</Text>
+            <Text style={styles.heroStatLabel}>Em conta</Text>
+            <Text style={styles.heroStatValue}>{money(bankBalance)}</Text>
           </View>
           <View style={styles.heroDivider} />
           <View style={styles.heroStat}>
-            <Text style={styles.heroStatLabel}>Gastos no mes</Text>
-            <Text style={styles.heroStatValue}>{money(Math.abs(expenses))}</Text>
+            <Text style={styles.heroStatLabel}>Patrimonio</Text>
+            <Text style={styles.heroStatValue}>{money(invested + bankBalance)}</Text>
           </View>
         </View>
+      </Card>
+
+      <View style={[styles.grid, { marginTop: spacing.md }]}>
+        <Card style={styles.gridItem}>
+          <Text style={font.caption}>Entradas no mes</Text>
+          <Text style={[styles.gridValue, { color: colors.income }]}>{money(income)}</Text>
+        </Card>
+        <Card style={styles.gridItem}>
+          <Text style={font.caption}>Gastos no mes</Text>
+          <Text style={[styles.gridValue, { color: colors.expense }]}>{money(Math.abs(expenses))}</Text>
+        </Card>
+      </View>
+
+      <SectionHeader title="Investimentos" />
+      <Card style={{ paddingVertical: spacing.xs }}>
+        {investments.map((inv, i) => (
+          <View key={inv.id}>
+            {i > 0 ? <Divider /> : null}
+            <View style={styles.invRow}>
+              <IconBubble name="trending-up-outline" color={institutionColor[inv.institution]} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={font.body} numberOfLines={1}>{inv.name}</Text>
+                <Text style={font.caption} numberOfLines={1}>
+                  {[rateLabel(inv.rate, inv.rateType), inv.dueDate ? `vence ${fullDate(inv.dueDate)}` : "liquidez diaria"].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+              <Text style={styles.invValue}>{money(inv.balance)}</Text>
+            </View>
+          </View>
+        ))}
       </Card>
 
       <SectionHeader title="Faturas abertas" action="Ver cartoes" onAction={() => router.push("/cartoes")} />
@@ -135,6 +166,8 @@ const styles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5, marginBottom: 4 },
   gridValue: { fontSize: 18, fontWeight: "700", color: colors.text },
   gridHint: { fontSize: 12, color: colors.textSubtle },
+  invRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.md },
+  invValue: { fontSize: 15, fontWeight: "700", color: colors.text },
   catRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   catTop: { flexDirection: "row", justifyContent: "space-between" },
   catValue: { fontSize: 14, fontWeight: "600", color: colors.text },
