@@ -10,10 +10,10 @@ export type Institution = "bradesco" | "nubank";
 export type AccountView = Account & { institution: Institution; limit?: number; dueDay?: number };
 
 export const accounts: AccountView[] = [
-  { id: "brad-cc", itemId: "i1", kind: "BANK", name: "Conta Bradesco", balance: 3842.17, currency: "BRL", institution: "bradesco" },
-  { id: "nu-cc", itemId: "i2", kind: "BANK", name: "Conta Nubank", balance: 615.4, currency: "BRL", institution: "nubank" },
-  { id: "brad-card", itemId: "i1", kind: "CREDIT", name: "Visa Signature", balance: 1287.9, currency: "BRL", institution: "bradesco", limit: 8000, dueDay: 10 },
-  { id: "nu-card", itemId: "i2", kind: "CREDIT", name: "Nubank Platinum", balance: 2140.35, currency: "BRL", institution: "nubank", limit: 6500, dueDay: 15 },
+  { id: "brad-cc", itemId: "i1", kind: "BANK", name: "Conta Bradesco", balance: 3842.17, currency: "BRL", source: "pluggy", institution: "bradesco" },
+  { id: "nu-cc", itemId: "i2", kind: "BANK", name: "Conta Nubank", balance: 615.4, currency: "BRL", source: "pluggy", institution: "nubank" },
+  { id: "brad-card", itemId: "i1", kind: "CREDIT", name: "Visa Signature", balance: 1287.9, currency: "BRL", source: "pluggy", institution: "bradesco", limit: 8000, dueDay: 10 },
+  { id: "nu-card", itemId: "i2", kind: "CREDIT", name: "Nubank Platinum", balance: 2140.35, currency: "BRL", source: "pluggy", institution: "nubank", limit: 6500, dueDay: 15 },
 ];
 
 export const institutionColor: Record<Institution, string> = {
@@ -30,7 +30,7 @@ function daysAgo(n: number, hour = 12): string {
 
 let seq = 0;
 function tx(accountId: string, days: number, description: string, amount: number, category: string, extra: Partial<Transaction> = {}): Transaction {
-  return { id: `t${++seq}`, accountId, description, amount, currency: "BRL", date: daysAgo(days), status: "POSTED", category, ...extra };
+  return { id: `t${++seq}`, accountId, description, amount, currency: "BRL", date: daysAgo(days), status: "POSTED", category, source: "pluggy", ...extra };
 }
 
 export const transactions: Transaction[] = [

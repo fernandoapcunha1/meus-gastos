@@ -1,6 +1,10 @@
 /** Tipos compartilhados entre a API e o app mobile. */
 
-export type AccountKind = "BANK" | "CREDIT";
+/** BENEFIT = vale (Alelo), lancado manualmente. */
+export type AccountKind = "BANK" | "CREDIT" | "BENEFIT";
+
+/** pluggy = veio da sincronizacao; manual = lancado pelo usuario. */
+export type Source = "pluggy" | "manual";
 
 export type Account = {
   id: string;
@@ -8,9 +12,13 @@ export type Account = {
   kind: AccountKind;
   subtype?: string;
   name: string;
-  /** Saldo (conta) ou fatura/valor utilizado (cartao), em reais, como informado pela Pluggy. */
+  /**
+   * Em reais. Conta: saldo; cartao: fatura/valor utilizado (como informado pela Pluggy);
+   * vale: soma dos lancamentos.
+   */
   balance: number;
   currency: string;
+  source: Source;
   /** Ultima sincronizacao bem-sucedida desta conta (ISO 8601). */
   lastSyncedAt?: string;
 };
@@ -37,6 +45,20 @@ export type Transaction = {
   type?: "DEBIT" | "CREDIT";
   billId?: string;
   installment?: { number: number; total: number };
+  source: Source;
+};
+
+/** Corpo de POST /api/manual-transactions (lancamento em vale). */
+export type NewManualTransaction = {
+  accountId: string;
+  /** credit = beneficio recebido; expense = gasto. */
+  kind: "credit" | "expense";
+  /** Sempre positivo, em reais; o `kind` define o sinal. */
+  amount: number;
+  /** yyyy-mm-dd */
+  date: string;
+  description: string;
+  category?: string;
 };
 
 export type ItemStatus = {

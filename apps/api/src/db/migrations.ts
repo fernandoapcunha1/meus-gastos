@@ -53,4 +53,32 @@ export const migrations: string[] = [
     last_synced_at TEXT NOT NULL
   );
   `,
+
+  /* 2: vales (Alelo) como contas BENEFIT com lancamentos manuais */ `
+  CREATE TABLE accounts_new (
+    id            TEXT PRIMARY KEY,
+    item_id       TEXT REFERENCES items(id),
+    kind          TEXT NOT NULL CHECK (kind IN ('BANK', 'CREDIT', 'BENEFIT')),
+    subtype       TEXT,
+    name          TEXT NOT NULL,
+    balance_cents INTEGER NOT NULL,
+    currency      TEXT NOT NULL,
+    synced_at     TEXT NOT NULL,
+    -- pluggy = sincronizada; manual = mantida pelo usuario (a sync nunca mexe).
+    source        TEXT NOT NULL DEFAULT 'pluggy' CHECK (source IN ('pluggy', 'manual'))
+  );
+  INSERT INTO accounts_new (id, item_id, kind, subtype, name, balance_cents, currency, synced_at)
+    SELECT id, item_id, kind, subtype, name, balance_cents, currency, synced_at FROM accounts;
+  DROP TABLE accounts;
+  ALTER TABLE accounts_new RENAME TO accounts;
+
+  ALTER TABLE transactions ADD COLUMN
+    source TEXT NOT NULL DEFAULT 'pluggy' CHECK (source IN ('pluggy', 'manual'));
+
+  -- Os dois vales. O saldo de contas BENEFIT e calculado pelos lancamentos (balance_cents fica 0).
+  INSERT INTO accounts (id, item_id, kind, subtype, name, balance_cents, currency, synced_at, source)
+  VALUES
+    ('vale-refeicao', NULL, 'BENEFIT', 'MEAL', 'Alelo Refeicao', 0, 'BRL', strftime('%Y-%m-%dT%H:%M:%fZ'), 'manual'),
+    ('vale-alimentacao', NULL, 'BENEFIT', 'FOOD', 'Alelo Alimentacao', 0, 'BRL', strftime('%Y-%m-%dT%H:%M:%fZ'), 'manual');
+  `,
 ];

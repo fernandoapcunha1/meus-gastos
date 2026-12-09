@@ -1,6 +1,6 @@
 # Plano do projeto
 
-App privado de financas pessoais: Bradesco e Nubank via Pluggy (Open Finance), Alelo manual/CSV.
+App privado de financas pessoais: Bradesco e Nubank via Pluggy (Open Finance), Alelo com lancamento manual.
 
     Celular (app Expo/Android) --rede privada (Tailscale)--> API (Fastify) --> Pluggy
                                                               |
@@ -11,8 +11,8 @@ App privado de financas pessoais: Bradesco e Nubank via Pluggy (Open Finance), A
 - [x] 0. Fundacao: monorepo, protecao de segredos, CI
 - [x] 1. Pluggy: validado com Bradesco e Nubank (via MeuPluggy), transacoes pelo /v2 com cursor
 - [x] 2. Banco de dados (SQLite) e sincronizacao incremental (sem duplicar)
-- [ ] 3. Alelo: lancamento manual e importacao de CSV
-- [ ] 4. App: inicio, transacoes, cartoes, orcamento
+- [x] 3. Alelo: vales como contas BENEFIT com lancamento manual na API (a Alelo nao esta no Open Finance nem exporta extrato, entao nao ha CSV)
+- [ ] 4. App: telas prontas com dados de exemplo (Expo SDK 58); falta ligar na API e orcamento
 - [ ] 5. Categorizacao, recorrencias, transferencias internas
 - [ ] 6. Hospedagem, Tailscale, HTTPS e backup criptografado
 

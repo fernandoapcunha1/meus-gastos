@@ -36,6 +36,7 @@ export function toAccountRow(account: PluggyAccount, syncedAt: string): AccountR
     balance_cents: toCents(account.balance),
     currency: account.currencyCode,
     synced_at: syncedAt,
+    source: "pluggy",
   };
 }
 
@@ -72,5 +73,6 @@ export function toTransactionRow(
     total_installments: meta.totalInstallments ?? null,
     created_at: tx.createdAt ?? syncedAt,
     synced_at: syncedAt,
+    source: "pluggy",
   };
 }

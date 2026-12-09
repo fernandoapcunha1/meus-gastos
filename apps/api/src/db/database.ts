@@ -17,16 +17,31 @@ export function openDatabase(path: string): Db {
   return db;
 }
 
-/** A versao do schema fica em PRAGMA user_version: cada migration roda uma unica vez, em ordem. */
+/**
+ * A versao do schema fica em PRAGMA user_version: cada migration roda uma unica vez, em ordem.
+ * As chaves estrangeiras ficam desligadas durante as migrations (procedimento recomendado pelo
+ * SQLite para recriar tabelas) e sao conferidas antes de cada COMMIT.
+ */
 function migrate(db: Db): void {
   const { user_version: current } = db.prepare("PRAGMA user_version").get() as {
     user_version: number;
   };
-  for (let version = current + 1; version <= migrations.length; version++) {
-    inTransaction(db, () => {
-      db.exec(migrations[version - 1]);
-      db.exec(`PRAGMA user_version = ${version}`);
-    });
+  if (current >= migrations.length) return;
+
+  db.exec("PRAGMA foreign_keys = OFF");
+  try {
+    for (let version = current + 1; version <= migrations.length; version++) {
+      inTransaction(db, () => {
+        db.exec(migrations[version - 1]);
+        const broken = db.prepare("PRAGMA foreign_key_check").all();
+        if (broken.length > 0) {
+          throw new Error(`Migration ${version} quebrou ${broken.length} chave(s) estrangeira(s).`);
+        }
+        db.exec(`PRAGMA user_version = ${version}`);
+      });
+    }
+  } finally {
+    db.exec("PRAGMA foreign_keys = ON");
   }
 }
 

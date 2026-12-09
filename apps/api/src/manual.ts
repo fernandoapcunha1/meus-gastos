@@ -1,0 +1,55 @@
+import { randomUUID } from "node:crypto";
+import type { NewManualTransaction, Transaction } from "@meus-gastos/shared";
+import type { Repository } from "./db/repository.js";
+import { toCents } from "./pluggy/mappers.js";
+
+export class ManualEntryError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Cria um lancamento manual em um vale.
+ * credit (beneficio recebido) entra positivo; expense (gasto) entra negativo,
+ * a mesma convencao das transacoes da Pluggy.
+ */
+export function createManualTransaction(
+  repo: Repository,
+  input: NewManualTransaction,
+  now: () => Date = () => new Date(),
+): Transaction {
+  const account = repo.getAccount(input.accountId);
+  if (!account) throw new ManualEntryError("Conta nao encontrada.", 404);
+  if (account.source !== "manual") {
+    throw new ManualEntryError("So e possivel lancar manualmente em vales.", 400);
+  }
+
+  const cents = toCents(input.amount);
+  if (cents <= 0) throw new ManualEntryError("O valor deve ser maior que zero.", 400);
+
+  const at = now().toISOString();
+  return repo.insertManualTransaction({
+    id: `manual-${randomUUID()}`,
+    account_id: account.id,
+    // Meio-dia UTC: a data nao muda de dia em nenhum fuso do Brasil.
+    date: `${input.date}T12:00:00.000Z`,
+    description: input.description.trim(),
+    amount_cents: input.kind === "credit" ? cents : -cents,
+    currency: account.currency,
+    original_amount_cents: null,
+    original_currency: null,
+    status: "POSTED",
+    type: input.kind === "credit" ? "CREDIT" : "DEBIT",
+    category: input.category?.trim() || null,
+    bill_id: null,
+    installment_number: null,
+    total_installments: null,
+    created_at: at,
+    synced_at: at,
+    source: "manual",
+  });
+}

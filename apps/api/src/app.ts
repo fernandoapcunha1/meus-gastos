@@ -1,8 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance } from "fastify";
-import type { SyncResult } from "@meus-gastos/shared";
+import type { NewManualTransaction, SyncResult } from "@meus-gastos/shared";
 import type { Config } from "./config.js";
 import type { Repository } from "./db/repository.js";
+import { createManualTransaction, ManualEntryError } from "./manual.js";
 import { PluggyClient, PluggyError } from "./pluggy/client.js";
 import { toItemStatus } from "./pluggy/mappers.js";
 import { syncAll } from "./sync.js";
@@ -41,6 +42,9 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
     if (error instanceof PluggyError) {
       app.log.error({ status: error.status }, error.message);
       return reply.code(502).send({ error: "pluggy_error" });
+    }
+    if (error instanceof ManualEntryError) {
+      return reply.code(error.status).send({ error: error.message });
     }
     if ((error as { validation?: unknown }).validation) {
       return reply.code(400).send({ error: "invalid_request" });
@@ -90,6 +94,36 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
   });
 
   app.post("/api/sync", async () => app.runSync());
+
+  // Lancamentos manuais nos vales (Alelo).
+  app.post<{ Body: NewManualTransaction }>(
+    "/api/manual-transactions",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["accountId", "kind", "amount", "date", "description"],
+          additionalProperties: false,
+          properties: {
+            accountId: { type: "string", minLength: 1 },
+            kind: { type: "string", enum: ["credit", "expense"] },
+            amount: { type: "number", exclusiveMinimum: 0, maximum: 1_000_000 },
+            date: { type: "string", format: "date" },
+            description: { type: "string", minLength: 1, maxLength: 200 },
+            category: { type: "string", maxLength: 60 },
+          },
+        },
+      },
+    },
+    async (request, reply) => reply.code(201).send(createManualTransaction(repo, request.body)),
+  );
+
+  app.delete<{ Params: { id: string } }>("/api/manual-transactions/:id", async (request, reply) => {
+    if (!repo.deleteManualTransaction(request.params.id)) {
+      return reply.code(404).send({ error: "Lancamento manual nao encontrado." });
+    }
+    return reply.code(204).send();
+  });
 
   return app;
 }

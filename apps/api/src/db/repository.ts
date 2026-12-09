@@ -1,4 +1,4 @@
-import type { Account, AccountKind, Transaction, TransactionStatus } from "@meus-gastos/shared";
+import type { Account, AccountKind, Source, Transaction, TransactionStatus } from "@meus-gastos/shared";
 import type { Db } from "./database.js";
 
 export type ItemRow = {
@@ -11,13 +11,14 @@ export type ItemRow = {
 
 export type AccountRow = {
   id: string;
-  item_id: string;
+  item_id: string | null;
   kind: AccountKind;
   subtype: string | null;
   name: string;
   balance_cents: number;
   currency: string;
   synced_at: string;
+  source: Source;
 };
 
 export type TransactionRow = {
@@ -37,6 +38,7 @@ export type TransactionRow = {
   total_installments: number | null;
   created_at: string;
   synced_at: string;
+  source: Source;
 };
 
 export type TransactionFilter = {
@@ -57,12 +59,12 @@ function upsertSql(table: string, columns: string[]): string {
 
 const ITEM_COLUMNS = ["id", "connector", "status", "last_updated_at", "synced_at"];
 const ACCOUNT_COLUMNS = [
-  "id", "item_id", "kind", "subtype", "name", "balance_cents", "currency", "synced_at",
+  "id", "item_id", "kind", "subtype", "name", "balance_cents", "currency", "synced_at", "source",
 ];
 const TRANSACTION_COLUMNS = [
   "id", "account_id", "date", "description", "amount_cents", "currency",
   "original_amount_cents", "original_currency", "status", "type", "category",
-  "bill_id", "installment_number", "total_installments", "created_at", "synced_at",
+  "bill_id", "installment_number", "total_installments", "created_at", "synced_at", "source",
 ];
 
 export class Repository {
@@ -79,6 +81,11 @@ export class Repository {
       pendingIds: db.prepare(`SELECT id FROM transactions
         WHERE account_id = :accountId AND status = 'PENDING' AND date >= :from`),
       deleteTransaction: db.prepare("DELETE FROM transactions WHERE id = :id"),
+      getAccount: db.prepare("SELECT * FROM accounts WHERE id = :id"),
+      getTransaction: db.prepare("SELECT * FROM transactions WHERE id = :id"),
+      insertTransaction: db.prepare(`INSERT INTO transactions (${TRANSACTION_COLUMNS.join(", ")})
+        VALUES (${TRANSACTION_COLUMNS.map((c) => `:${c}`).join(", ")})`),
+      deleteManual: db.prepare("DELETE FROM transactions WHERE id = :id AND source = 'manual'"),
     };
   }
 
@@ -115,19 +122,46 @@ export class Repository {
     this.stmts.deleteTransaction.run({ id });
   }
 
+  getAccount(id: string): AccountRow | undefined {
+    return this.stmts.getAccount.get({ id }) as AccountRow | undefined;
+  }
+
+  getTransaction(id: string): Transaction | undefined {
+    const row = this.stmts.getTransaction.get({ id }) as TransactionRow | undefined;
+    return row && toTransaction(row);
+  }
+
+  /** Grava um lancamento manual novo (vale). */
+  insertManualTransaction(row: TransactionRow): Transaction {
+    this.stmts.insertTransaction.run({ ...row, source: "manual" });
+    return this.getTransaction(row.id)!;
+  }
+
+  /** Apaga so lancamentos manuais; transacoes da Pluggy nunca sao apagadas por aqui. */
+  deleteManualTransaction(id: string): boolean {
+    return Number(this.stmts.deleteManual.run({ id }).changes) > 0;
+  }
+
   listAccounts(): Account[] {
+    // Vales (BENEFIT) nao tem saldo informado: o saldo e a soma dos lancamentos.
     const rows = this.db
-      .prepare(`SELECT a.*, s.last_synced_at FROM accounts a
-        LEFT JOIN sync_state s ON s.account_id = a.id ORDER BY a.kind, a.name`)
-      .all() as (AccountRow & { last_synced_at: string | null })[];
+      .prepare(`SELECT a.*, s.last_synced_at,
+          CASE WHEN a.kind = 'BENEFIT'
+            THEN (SELECT COALESCE(SUM(t.amount_cents), 0) FROM transactions t WHERE t.account_id = a.id)
+            ELSE a.balance_cents END AS computed_balance_cents
+        FROM accounts a
+        LEFT JOIN sync_state s ON s.account_id = a.id
+        ORDER BY CASE a.kind WHEN 'BANK' THEN 1 WHEN 'CREDIT' THEN 2 ELSE 3 END, a.name`)
+      .all() as (AccountRow & { last_synced_at: string | null; computed_balance_cents: number })[];
     return rows.map((r) => ({
       id: r.id,
-      itemId: r.item_id,
+      itemId: r.item_id ?? "",
       kind: r.kind,
       subtype: r.subtype ?? undefined,
       name: r.name,
-      balance: r.balance_cents / 100,
+      balance: r.computed_balance_cents / 100,
       currency: r.currency,
+      source: r.source,
       lastSyncedAt: r.last_synced_at ?? undefined,
     }));
   }
@@ -177,5 +211,6 @@ function toTransaction(r: TransactionRow): Transaction {
       r.installment_number != null && r.total_installments != null
         ? { number: r.installment_number, total: r.total_installments }
         : undefined,
+    source: r.source,
   };
 }

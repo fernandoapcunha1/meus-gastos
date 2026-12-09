@@ -98,7 +98,7 @@ describe("syncAll", () => {
   it("grava contas com saldo e data da ultima sync", async () => {
     const { repo, run } = setup({});
     await run();
-    expect(repo.listAccounts()).toEqual([
+    expect(repo.listAccounts().filter((a) => a.source === "pluggy")).toEqual([
       expect.objectContaining({ id: "acc-bank", balance: 1234.56, lastSyncedAt: "2026-12-08T12:00:00.000Z" }),
       expect.objectContaining({ id: "acc-card", name: "Platinum", kind: "CREDIT" }),
     ]);

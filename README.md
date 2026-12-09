@@ -39,6 +39,14 @@ npm run typecheck
 | `GET /api/accounts` | sim | contas e cartoes (do banco local) |
 | `GET /api/transactions?accountId=&from=&to=&limit=` | sim | transacoes do banco local, mais recentes primeiro; todos os filtros opcionais |
 | `POST /api/sync` | sim | sincroniza agora e retorna as contagens |
+| `POST /api/manual-transactions` | sim | lanca credito/gasto em um vale (`vale-refeicao`, `vale-alimentacao`) |
+| `DELETE /api/manual-transactions/:id` | sim | apaga um lancamento manual (nunca transacoes da Pluggy) |
+
+Exemplo de corpo para lancar um gasto no vale refeicao:
+
+```json
+{ "accountId": "vale-refeicao", "kind": "expense", "amount": 42.5, "date": "2026-12-07", "description": "Almoco" }
+```
 
 A API tambem sincroniza sozinha ao iniciar e a cada `SYNC_INTERVAL_HOURS` (padrao 6).
 
@@ -47,6 +55,8 @@ A API tambem sincroniza sozinha ao iniciar e a cada `SYNC_INTERVAL_HOURS` (padra
 - Banco SQLite em `data/meus-gastos.db` (fora do Git). Valores gravados em centavos.
 - `amount` ja vem normalizado: **negativo = dinheiro saindo**, positivo = entrando, em conta e em cartao.
 - Compras internacionais: `amount` em reais e `originalAmount`/`originalCurrency` com o valor original.
+- Vales (Alelo Refeicao e Alimentacao) sao contas `BENEFIT` com lancamentos manuais
+  (`source: "manual"`); o saldo e a soma dos lancamentos e a sync da Pluggy nunca mexe neles.
 - Sincronizacao incremental: a primeira busca todo o historico; as seguintes, os ultimos 30 dias
   desde a ultima sync. Regravar a mesma transacao atualiza, nunca duplica.
 
