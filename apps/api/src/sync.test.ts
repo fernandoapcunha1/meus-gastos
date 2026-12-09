@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openDatabase } from "./db/database.js";
-import { Repository } from "./db/repository.js";
-import type { PluggyAccount, PluggyInvestment, PluggyTransaction } from "./pluggy/types.js";
+import { Repository, todayBR } from "./db/repository.js";
+import type { PluggyAccount, PluggyBill, PluggyInvestment, PluggyTransaction } from "./pluggy/types.js";
 import { syncAll, type SyncDeps } from "./sync.js";
 
 const bank: PluggyAccount = {
@@ -18,7 +18,11 @@ function tx(p: Partial<PluggyTransaction> & Pick<PluggyTransaction, "id" | "acco
   return { description: "x", amount: -10, currencyCode: "BRL", date: "2026-11-10T00:00:00.000Z", status: "POSTED", ...p };
 }
 
-function setup(data: Record<string, PluggyTransaction[]>, investments: { list: PluggyInvestment[] } = { list: [] }) {
+function setup(
+  data: Record<string, PluggyTransaction[]>,
+  investments: { list: PluggyInvestment[] } = { list: [] },
+  bills: Record<string, PluggyBill[]> = {},
+) {
   const repo = new Repository(openDatabase(":memory:"));
   const calls: { accountId: string; from?: string }[] = [];
   let clock = new Date("2026-12-08T12:00:00.000Z");
@@ -30,6 +34,7 @@ function setup(data: Record<string, PluggyTransaction[]>, investments: { list: P
       return data[accountId] ?? [];
     },
     listInvestments: async () => investments.list,
+    listBills: async (accountId) => bills[accountId] ?? [],
   };
   const run = () => syncAll({ pluggy, repo, itemIds: ["item-1"], now: () => clock });
   return { repo, calls, run, data, setNow: (d: string) => (clock = new Date(d)) };
@@ -81,7 +86,7 @@ describe("syncAll", () => {
     await run();
     setNow("2026-12-09T12:00:00.000Z");
     await run();
-    expect(calls.filter((c) => c.accountId === "acc-bank").map((c) => c.from)).toEqual([undefined, "2026-11-08"]);
+    expect(calls.filter((c) => c.accountId === "acc-bank").map((c) => c.from)).toEqual([undefined, "2026-10-24"]);
   });
 
   it("remove pendente que sumiu da Pluggy, mas mantem os efetivados", async () => {
@@ -157,5 +162,73 @@ describe("investimentos", () => {
     inv.list = [cdb({ id: "a", balance: 1010 })];
     await run();
     expect(repo.listInvestments().map((i) => [i.id, i.balance])).toEqual([["a", 1010]]);
+  });
+});
+
+describe("cartao: parcelas futuras, fatura aberta e movimentacoes internas", () => {
+  const today = todayBR();
+  const daysFromToday = (n: number) => new Date(Date.parse(`${today}T15:00:00.000Z`) + n * 864e5).toISOString();
+
+  function cardSetup() {
+    return setup(
+      {
+        "acc-card": [
+          // Ja numa fatura fechada.
+          tx({ id: "fechada", accountId: "acc-card", amount: 100, date: daysFromToday(-40), creditCardMetadata: { billId: "bill-1" } }),
+          // Fatura aberta: compra + estorno.
+          tx({ id: "aberta", accountId: "acc-card", amount: 80, date: daysFromToday(-5), status: "PENDING",
+            creditCardMetadata: { billForecastDate: `${today.slice(0, 7)}-01T00:00:00.000Z`, installmentNumber: 2, totalInstallments: 4 } }),
+          tx({ id: "estorno", accountId: "acc-card", amount: -20, date: daysFromToday(-2), status: "PENDING" }),
+          // Pagamento da fatura anterior: interno, nao abate a fatura aberta.
+          tx({ id: "pgto", accountId: "acc-card", amount: -1234.5, description: "Pagamento recebido",
+            category: "Credit card payment", date: daysFromToday(-3), status: "PENDING" }),
+          // Parcelas futuras.
+          tx({ id: "p3", accountId: "acc-card", amount: 80, date: daysFromToday(30), status: "PENDING",
+            creditCardMetadata: { billForecastDate: "2099-01-01T00:00:00.000Z", installmentNumber: 3, totalInstallments: 4 } }),
+          tx({ id: "p4", accountId: "acc-card", amount: 80, date: daysFromToday(60), status: "PENDING",
+            creditCardMetadata: { billForecastDate: "2099-02-01T00:00:00.000Z", installmentNumber: 4, totalInstallments: 4 } }),
+        ],
+        "acc-bank": [
+          tx({ id: "aplic", accountId: "acc-bank", amount: -1000, description: "APLICACAO CDB - DOCTO: 1", category: "Fixed income", date: daysFromToday(-1) }),
+          tx({ id: "resg", accountId: "acc-bank", amount: 500, description: "RESGATE RDB", date: daysFromToday(-1) }),
+          tx({ id: "mercado", accountId: "acc-bank", amount: -50, description: "Mercado", category: "Groceries", date: daysFromToday(-1) }),
+        ],
+      },
+      { list: [] },
+      { "acc-card": [{ id: "bill-1", dueDate: "2026-11-23T00:00:00.000Z", billClosingDate: "2026-11-15T00:00:00.000Z", totalAmount: 1234.5 }] },
+    );
+  }
+
+  it("a lista de transacoes nao mostra parcelas futuras, a nao ser que pedido", async () => {
+    const { repo, run } = cardSetup();
+    await run();
+    const ids = repo.listTransactions({ accountId: "acc-card" }).map((t) => t.id);
+    expect(ids).not.toContain("p3");
+    expect(ids).not.toContain("p4");
+    expect(repo.listTransactions({ accountId: "acc-card", includeFuture: true })).toHaveLength(6);
+  });
+
+  it("fatura aberta so com o que nao entrou numa fatura fechada; proximas por mes", async () => {
+    const { repo, run } = cardSetup();
+    await run();
+    const [card] = repo.cardSummaries(today);
+    expect(card.accountId).toBe("acc-card");
+    expect(card.openBill).toBe(60);
+    expect(card.openBillMonth).toBe(today.slice(0, 7));
+    expect(card.upcoming).toEqual([
+      { month: "2099-01", total: 80, count: 1 },
+      { month: "2099-02", total: 80, count: 1 },
+    ]);
+    expect(card.lastBill).toEqual({ total: 1234.5, dueDate: "2026-11-23T00:00:00.000Z", closingDate: "2026-11-15T00:00:00.000Z" });
+  });
+
+  it("aplicacao e resgate sao internos e ficam fora do resumo", async () => {
+    const { repo, run } = cardSetup();
+    await run();
+    const byId = Object.fromEntries(repo.listTransactions({ accountId: "acc-bank" }).map((t) => [t.id, t.internal]));
+    expect(byId).toEqual({ aplic: true, resg: true, mercado: false });
+    const s = repo.monthSummary(daysFromToday(-1).slice(0, 7));
+    expect(s.byCategory.find((c) => c.category === "Fixed income")).toBeUndefined();
+    expect(s.income).toBe(0);
   });
 });

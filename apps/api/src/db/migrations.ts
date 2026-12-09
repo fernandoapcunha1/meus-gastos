@@ -112,4 +112,22 @@ export const migrations: string[] = [
   ALTER TABLE accounts ADD COLUMN due_date TEXT;
   ALTER TABLE accounts ADD COLUMN brand TEXT;
   `,
+
+  /* 5: faturas do cartao e mes previsto da fatura de cada lancamento */ `
+  ALTER TABLE transactions ADD COLUMN bill_month TEXT;
+
+  CREATE TABLE bills (
+    id                TEXT PRIMARY KEY,
+    account_id        TEXT NOT NULL REFERENCES accounts(id),
+    due_date          TEXT NOT NULL,
+    closing_date      TEXT,
+    total_cents       INTEGER NOT NULL,
+    minimum_cents     INTEGER,
+    synced_at         TEXT NOT NULL
+  );
+  CREATE INDEX bills_account_due ON bills (account_id, due_date);
+
+  -- Forca a proxima sync a buscar todo o historico de novo, para preencher bill_month.
+  DELETE FROM sync_state;
+  `,
 ];

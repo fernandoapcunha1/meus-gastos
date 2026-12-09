@@ -1,5 +1,5 @@
 import type {
-  Account, Investment, MonthSummary, NewManualTransaction, SyncResult, Transaction,
+  Account, CardSummary, Investment, MonthSummary, NewManualTransaction, SyncResult, Transaction,
 } from "@meus-gastos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
@@ -22,6 +22,11 @@ export function currentMonth(): string {
 export function useAccounts() {
   const api = useApi();
   return useQuery({ queryKey: ["accounts"], queryFn: () => api.get<Account[]>("/api/accounts"), enabled: api.enabled });
+}
+
+export function useCards() {
+  const api = useApi();
+  return useQuery({ queryKey: ["cards"], queryFn: () => api.get<CardSummary[]>("/api/cards"), enabled: api.enabled });
 }
 
 export function useInvestments() {

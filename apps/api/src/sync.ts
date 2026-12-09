@@ -3,19 +3,22 @@ import { inTransaction } from "./db/database.js";
 import type { Repository } from "./db/repository.js";
 import type { PluggyClient } from "./pluggy/client.js";
 import {
-  detectInstitution, toAccountRow, toInvestmentRow, toItemRow, toTransactionRow,
+  detectInstitution, toAccountRow, toBillRow, toInvestmentRow, toItemRow, toTransactionRow,
 } from "./pluggy/mappers.js";
 
 /**
  * Quantos dias antes da ultima sincronizacao buscamos de novo.
  * Cobre lancamentos que mudam depois de aparecer (pendente -> efetivado,
- * compras de cartao que chegam atrasadas, estornos).
+ * compras de cartao que chegam atrasadas, estornos, lancamento que entra numa fatura fechada).
  */
-export const OVERLAP_DAYS = 30;
+export const OVERLAP_DAYS = 45;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type SyncDeps = {
-  pluggy: Pick<PluggyClient, "getItem" | "listAccounts" | "listTransactions" | "listInvestments">;
+  pluggy: Pick<
+    PluggyClient,
+    "getItem" | "listAccounts" | "listTransactions" | "listInvestments" | "listBills"
+  >;
   repo: Repository;
   itemIds: string[];
   now?: () => Date;
@@ -55,6 +58,7 @@ export async function syncAll({ pluggy, repo, itemIds, now = () => new Date() }:
         : undefined;
 
       const txs = await pluggy.listTransactions(account.id, { from });
+      const bills = account.type === "CREDIT" ? await pluggy.listBills(account.id) : [];
 
       inTransaction(repo.db, () => {
         const seen = new Set<string>();
@@ -67,6 +71,9 @@ export async function syncAll({ pluggy, repo, itemIds, now = () => new Date() }:
             repo.deleteTransaction(id);
             result.removed++;
           }
+        }
+        if (account.type === "CREDIT") {
+          repo.replaceBills(account.id, bills.map((b) => toBillRow(b, account.id, startedAt)));
         }
         repo.setLastSync(account.id, startedAt);
       });

@@ -1,5 +1,6 @@
 import type {
   PluggyAccount,
+  PluggyBill,
   PluggyCursorPage,
   PluggyInvestment,
   PluggyItem,
@@ -71,6 +72,23 @@ export class PluggyClient {
   /** Investimentos de um item (inclusive os ja resgatados, com saldo zero). */
   async listInvestments(itemId: string): Promise<PluggyInvestment[]> {
     return this.listByCursor<PluggyInvestment>("/v2/investments", { itemId });
+  }
+
+  /** Faturas fechadas de um cartao. O /v2/bills nao esta liberado no plano; usa o v1 paginado. */
+  async listBills(accountId: string): Promise<PluggyBill[]> {
+    const all: PluggyBill[] = [];
+    let page = 1;
+    let totalPages = 1;
+    do {
+      const data = await this.request<PluggyPage<PluggyBill>>("/bills", {
+        accountId,
+        page: String(page),
+      });
+      all.push(...data.results);
+      totalPages = data.totalPages ?? 1;
+      page += 1;
+    } while (page <= totalPages);
+    return all;
   }
 
   /** Endpoints /v2 paginados por cursor: segue `next` ate vir null. */

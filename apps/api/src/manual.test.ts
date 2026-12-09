@@ -25,6 +25,7 @@ const fakePluggy = {
   ],
   listTransactions: async () => [],
   listInvestments: async () => [],
+  listBills: async () => [],
 } as unknown as PluggyClient;
 
 function setup() {
@@ -179,7 +180,8 @@ describe("migration 2 em banco existente", () => {
       ["vale-refeicao", "BENEFIT", 0, "manual"],
     ]);
     expect(repo.listTransactions()).toEqual([expect.objectContaining({ id: "t1", amount: -19.9, source: "pluggy" })]);
-    expect(repo.getLastSync("acc-1")).toBe("2026-12-01");
+    // A migration 5 zera o estado da sync de proposito: a proxima busca o historico todo.
+    expect(repo.getLastSync("acc-1")).toBeUndefined();
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     expect((db.prepare("PRAGMA foreign_keys").get() as { foreign_keys: number }).foreign_keys).toBe(1);
     db.close();

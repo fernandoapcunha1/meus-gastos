@@ -1,6 +1,6 @@
 import type { AccountKind, ItemStatus } from "@meus-gastos/shared";
-import type { AccountRow, InvestmentRow, ItemRow, TransactionRow } from "../db/repository.js";
-import type { PluggyAccount, PluggyInvestment, PluggyItem, PluggyTransaction } from "./types.js";
+import type { AccountRow, BillRow, InvestmentRow, ItemRow, TransactionRow } from "../db/repository.js";
+import type { PluggyAccount, PluggyBill, PluggyInvestment, PluggyItem, PluggyTransaction } from "./types.js";
 
 /** Converte reais (float da Pluggy) para centavos inteiros. */
 export function toCents(value: number): number {
@@ -89,6 +89,7 @@ export function toTransactionRow(
     type: tx.type ?? null,
     category: tx.category ?? null,
     bill_id: meta.billId ?? null,
+    bill_month: meta.billForecastDate ? meta.billForecastDate.slice(0, 7) : null,
     installment_number: meta.installmentNumber ?? null,
     total_installments: meta.totalInstallments ?? null,
     created_at: tx.createdAt ?? syncedAt,
@@ -114,6 +115,18 @@ export function toInvestmentRow(inv: PluggyInvestment, syncedAt: string): Invest
     rate_type: inv.rateType ?? null,
     due_date: inv.dueDate ?? null,
     purchase_date: inv.purchaseDate ?? null,
+    synced_at: syncedAt,
+  };
+}
+
+export function toBillRow(bill: PluggyBill, accountId: string, syncedAt: string): BillRow {
+  return {
+    id: bill.id,
+    account_id: accountId,
+    due_date: bill.dueDate,
+    closing_date: bill.billClosingDate ?? null,
+    total_cents: toCents(bill.totalAmount),
+    minimum_cents: bill.minimumPaymentAmount != null ? toCents(bill.minimumPaymentAmount) : null,
     synced_at: syncedAt,
   };
 }

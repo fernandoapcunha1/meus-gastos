@@ -56,3 +56,9 @@ export function rateLabel(rate?: number, rateType?: string): string | undefined 
   if (!rateType || rateType === "PRE") return `${n}% a.a.`;
   return `${n}% do ${rateType}`;
 }
+
+/** "2027-01" -> "Janeiro 2027" */
+export function monthKeyLabel(key: string): string {
+  const [y, m] = key.split("-").map(Number);
+  return monthLabel(new Date(y, m - 1, 1));
+}

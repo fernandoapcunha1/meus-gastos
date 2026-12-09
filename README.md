@@ -39,8 +39,9 @@ npm run typecheck
 | `GET /api/items` | sim | conexoes e status (direto da Pluggy) |
 | `GET /api/accounts` | sim | contas e cartoes (do banco local) |
 | `GET /api/summary?month=yyyy-mm` | sim | resumo do mes: entradas, gastos por categoria, investido, saldo em conta |
+| `GET /api/cards` | sim | por cartao: fatura aberta, ultima fatura fechada e proximas faturas (parcelas futuras) |
 | `GET /api/investments?all=` | sim | investimentos ativos (do banco local); `all=true` inclui os resgatados |
-| `GET /api/transactions?accountId=&from=&to=&limit=` | sim | transacoes do banco local, mais recentes primeiro; todos os filtros opcionais |
+| `GET /api/transactions?accountId=&from=&to=&limit=&includeFuture=` | sim | transacoes do banco local, mais recentes primeiro; sem parcelas futuras, a menos que `includeFuture=true` |
 | `POST /api/sync` | sim | sincroniza agora e retorna as contagens |
 | `POST /api/manual-transactions` | sim | lanca credito/gasto em um vale (`vale-refeicao`, `vale-alimentacao`) |
 | `DELETE /api/manual-transactions/:id` | sim | apaga um lancamento manual (nunca transacoes da Pluggy) |
@@ -69,8 +70,10 @@ A API tambem sincroniza sozinha ao iniciar e a cada `SYNC_INTERVAL_HOURS` (padra
 - Compras internacionais: `amount` em reais e `originalAmount`/`originalCurrency` com o valor original.
 - Vales (Alelo Refeicao e Alimentacao) sao contas `BENEFIT` com lancamentos manuais
   (`source: "manual"`); o saldo e a soma dos lancamentos e a sync da Pluggy nunca mexe neles.
-- Totais do mes ignoram movimentacoes internas (aplicacoes, pagamento de fatura,
-  transferencia entre contas proprias); estorno no cartao abate dos gastos.
+- Movimentacoes internas (`internal: true`): aplicacao/resgate de CDB/RDB, pagamento de fatura,
+  transferencia entre contas proprias. Ficam fora de todos os totais; estorno no cartao abate dos gastos.
+- Cartao: o "saldo" da Pluggy e o limite usado total (inclui parcelas futuras). A fatura aberta e
+  calculada pelos lancamentos ate hoje que ainda nao entraram numa fatura fechada.
 - Sincronizacao incremental: a primeira busca todo o historico; as seguintes, os ultimos 30 dias
   desde a ultima sync. Regravar a mesma transacao atualiza, nunca duplica.
 

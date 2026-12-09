@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { categoryLabel } from "@meus-gastos/shared";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useAccounts, useInvestments, useSummary, useTransactions } from "../../src/api/hooks";
+import { useAccounts, useCards, useInvestments, useSummary, useTransactions } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow } from "../../src/components/ui";
@@ -16,8 +16,9 @@ export default function Inicio() {
   const accounts = useAccounts();
   const investments = useInvestments();
   const recent = useTransactions({ limit: 6 });
+  const cardSummaries = useCards();
 
-  const queries = [summary, accounts, investments, recent];
+  const queries = [summary, accounts, investments, recent, cardSummaries];
   const refreshing = queries.some((q) => q.isRefetching);
   const refresh = () => queries.forEach((q) => void q.refetch());
   const settingsButton = (
@@ -34,7 +35,7 @@ export default function Inicio() {
       </Screen>
     );
   }
-  if (!summary.data || !accounts.data || !investments.data || !recent.data) {
+  if (!summary.data || !accounts.data || !investments.data || !recent.data || !cardSummaries.data) {
     return (
       <Screen title="Meus Gastos" right={settingsButton}>
         <Loading />
@@ -46,6 +47,7 @@ export default function Inicio() {
   const cards = accounts.data.filter((a) => a.kind === "CREDIT");
   const vales = accounts.data.filter((a) => a.kind === "BENEFIT");
   const accountById = Object.fromEntries(accounts.data.map((a) => [a.id, a]));
+  const billByCard = Object.fromEntries(cardSummaries.data.map((c) => [c.accountId, c]));
   const topCategories = s.byCategory.slice(0, 6);
   const maxCategory = topCategories[0]?.total ?? 1;
 
@@ -115,8 +117,8 @@ export default function Inicio() {
           <Card key={c.id} style={styles.gridItem}>
             <View style={[styles.dot, { backgroundColor: accountColor(c) }]} />
             <Text style={font.caption} numberOfLines={1}>{c.institution} · {accountLabel(c)}</Text>
-            <Text style={styles.gridValue}>{money(c.balance)}</Text>
-            <Text style={styles.gridHint}>{c.dueDate ? `vence ${fullDate(c.dueDate)}` : "fatura atual"}</Text>
+            <Text style={styles.gridValue}>{money(billByCard[c.id]?.openBill ?? 0)}</Text>
+            <Text style={styles.gridHint}>fatura aberta</Text>
           </Card>
         ))}
       </View>
@@ -168,7 +170,8 @@ export default function Inicio() {
                 title={t.description}
                 subtitle={`${accountLabel(acc)} · ${dayLabel(t.date)}`}
                 amount={t.amount}
-                badge={t.status === "PENDING" ? "pendente" : undefined}
+                badge={t.status === "PENDING" && !t.internal ? "pendente" : undefined}
+                internal={t.internal}
               />
             </View>
           );

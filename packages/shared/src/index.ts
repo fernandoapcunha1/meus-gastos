@@ -51,8 +51,15 @@ export type Transaction = {
   category?: string;
   type?: "DEBIT" | "CREDIT";
   billId?: string;
+  /** Mes (yyyy-mm) da fatura em que o lancamento do cartao cai, segundo o banco. */
+  billMonth?: string;
   installment?: { number: number; total: number };
   source: Source;
+  /**
+   * Movimentacao entre contas/aplicacoes proprias (aplicar no CDB, resgatar, pagar fatura...).
+   * Nao e gasto nem receita: fica fora de todos os totais.
+   */
+  internal: boolean;
 };
 
 /** Corpo de POST /api/manual-transactions (lancamento em vale). */
@@ -200,7 +207,28 @@ export const INTERNAL_CATEGORIES = new Set([
   "Same person transfer",
 ]);
 
+/** Descricoes de aplicacao/resgate que os bancos usam (Bradesco CDB, Nubank RDB/caixinha). */
+const INTERNAL_DESCRIPTION =
+  /\b(APLICA[CÇ][AÃ]O|RESG(ATE)?|RESG\/VENCTO)\b.*\b(CDB|RDB|LCI|LCA|CAIXINHA|POUPAN[CÇ]A)\b|\bCAIXINHA\b/i;
+
+export function isInternal(category?: string | null, description?: string | null): boolean {
+  if (category && INTERNAL_CATEGORIES.has(category)) return true;
+  return !!description && INTERNAL_DESCRIPTION.test(description);
+}
+
 export function categoryLabel(category?: string | null): string {
   if (!category) return "Outros";
   return CATEGORY_PT[category] ?? category;
 }
+
+/** GET /api/cards: um item por cartao. Valores em reais, positivos = a pagar. */
+export type CardSummary = {
+  accountId: string;
+  /** Soma dos lancamentos que ainda nao entraram numa fatura fechada (ate hoje). */
+  openBill: number;
+  /** Mes (yyyy-mm) previsto para a fatura aberta, quando o banco informa. */
+  openBillMonth?: string;
+  lastBill?: { total: number; dueDate: string; closingDate?: string };
+  /** Parcelas ja lancadas para as proximas faturas, por mes (yyyy-mm). */
+  upcoming: { month: string; total: number; count: number }[];
+};

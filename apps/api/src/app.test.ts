@@ -23,6 +23,7 @@ const fakePluggy = {
   listAccounts: async () => [],
   listTransactions: async () => [],
   listInvestments: async () => [],
+  listBills: async () => [],
 } as unknown as PluggyClient;
 
 const deps = () => ({ pluggy: fakePluggy, repo: new Repository(openDatabase(":memory:")) });

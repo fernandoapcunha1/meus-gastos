@@ -46,6 +46,7 @@ export function createManualTransaction(
     type: input.kind === "credit" ? "CREDIT" : "DEBIT",
     category: input.category?.trim() || null,
     bill_id: null,
+    bill_month: null,
     installment_number: null,
     total_installments: null,
     created_at: at,

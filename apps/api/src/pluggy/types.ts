@@ -45,6 +45,8 @@ export type PluggyTransaction = {
   createdAt?: string;
   creditCardMetadata?: {
     billId?: string | null;
+    /** Mes previsto da fatura (ISO). */
+    billForecastDate?: string | null;
     installmentNumber?: number | null;
     totalInstallments?: number | null;
   } | null;
@@ -73,6 +75,14 @@ export type PluggyInvestment = {
   rateType?: string | null;
   dueDate?: string | null;
   purchaseDate?: string | null;
+};
+
+export type PluggyBill = {
+  id: string;
+  dueDate: string;
+  billClosingDate?: string | null;
+  totalAmount: number;
+  minimumPaymentAmount?: number | null;
 };
 
 export type PluggyPage<T> = {

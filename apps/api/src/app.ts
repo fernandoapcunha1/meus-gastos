@@ -77,6 +77,8 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
     async (request) => repo.monthSummary(request.query.month ?? new Date().toISOString().slice(0, 7)),
   );
 
+  app.get("/api/cards", async () => repo.cardSummaries());
+
   app.get<{ Querystring: { all?: boolean } }>(
     "/api/investments",
     {
@@ -92,7 +94,7 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
   );
 
   app.get<{
-    Querystring: { accountId?: string; from?: string; to?: string; limit?: number };
+    Querystring: { accountId?: string; from?: string; to?: string; limit?: number; includeFuture?: boolean };
   }>(
     "/api/transactions",
     {
@@ -104,6 +106,7 @@ export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInst
             from: { type: "string", format: "date" },
             to: { type: "string", format: "date" },
             limit: { type: "integer", minimum: 1, maximum: 5000 },
+            includeFuture: { type: "boolean" },
           },
           additionalProperties: false,
         },

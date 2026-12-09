@@ -1,6 +1,6 @@
 import {
-  INTERNAL_CATEGORIES,
-  type Account, type AccountKind, type Investment, type MonthSummary, type Source,
+  isInternal,
+  type Account, type CardSummary, type AccountKind, type Investment, type MonthSummary, type Source,
   type Transaction, type TransactionStatus,
 } from "@meus-gastos/shared";
 import type { Db } from "./database.js";
@@ -43,6 +43,7 @@ export type TransactionRow = {
   type: "DEBIT" | "CREDIT" | null;
   category: string | null;
   bill_id: string | null;
+  bill_month: string | null;
   installment_number: number | null;
   total_installments: number | null;
   created_at: string;
@@ -69,13 +70,33 @@ export type InvestmentRow = {
   synced_at: string;
 };
 
+export type BillRow = {
+  id: string;
+  account_id: string;
+  due_date: string;
+  closing_date: string | null;
+  total_cents: number;
+  minimum_cents: number | null;
+  synced_at: string;
+};
+
 export type TransactionFilter = {
   accountId?: string;
   /** Datas yyyy-mm-dd, inclusivas. */
   from?: string;
   to?: string;
   limit?: number;
+  /**
+   * Inclui lancamentos com data futura (parcelas que o banco ja lancou para as proximas faturas).
+   * Padrao: nao, a lista mostra so o que ja aconteceu.
+   */
+  includeFuture?: boolean;
 };
+
+/** yyyy-mm-dd de hoje no fuso de Brasilia (a API roda no Brasil, mas nao depende do fuso da maquina). */
+export function todayBR(now = new Date()): string {
+  return new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
 
 /** Monta "INSERT ... ON CONFLICT(id) DO UPDATE": regravar a mesma linha atualiza, nunca duplica. */
 function upsertSql(table: string, columns: string[]): string {
@@ -98,6 +119,10 @@ const TRANSACTION_COLUMNS = [
   "id", "account_id", "date", "description", "amount_cents", "currency",
   "original_amount_cents", "original_currency", "status", "type", "category",
   "bill_id", "installment_number", "total_installments", "created_at", "synced_at", "source",
+  "bill_month",
+];
+const BILL_COLUMNS = [
+  "id", "account_id", "due_date", "closing_date", "total_cents", "minimum_cents", "synced_at",
 ];
 
 export class Repository {
@@ -122,6 +147,9 @@ export class Repository {
       insertTransaction: db.prepare(`INSERT INTO transactions (${TRANSACTION_COLUMNS.join(", ")})
         VALUES (${TRANSACTION_COLUMNS.map((c) => `:${c}`).join(", ")})`),
       deleteManual: db.prepare("DELETE FROM transactions WHERE id = :id AND source = 'manual'"),
+      upsertBill: db.prepare(upsertSql("bills", BILL_COLUMNS)),
+      billIds: db.prepare("SELECT id FROM bills WHERE account_id = :accountId"),
+      deleteBill: db.prepare("DELETE FROM bills WHERE id = :id"),
     };
   }
 
@@ -147,6 +175,61 @@ export class Repository {
     for (const { id } of this.stmts.investmentIds.all({ itemId }) as { id: string }[]) {
       if (!keep.has(id)) this.stmts.deleteInvestment.run({ id });
     }
+  }
+
+  /** Substitui as faturas fechadas de um cartao pelo retrato atual da Pluggy. */
+  replaceBills(accountId: string, rows: BillRow[]): void {
+    const keep = new Set(rows.map((r) => r.id));
+    for (const row of rows) this.stmts.upsertBill.run(row);
+    for (const { id } of this.stmts.billIds.all({ accountId }) as { id: string }[]) {
+      if (!keep.has(id)) this.stmts.deleteBill.run({ id });
+    }
+  }
+
+  /**
+   * Resumo de cada cartao:
+   * - fatura aberta = lancamentos ate hoje que ainda nao entraram numa fatura fechada (sem bill_id);
+   * - proximas = lancamentos com data futura (parcelas ja lancadas), agrupados pelo mes da fatura;
+   * - ultima fechada = fatura mais recente informada pelo banco.
+   * O "saldo" que a Pluggy da para o cartao e o limite usado total, que inclui parcelas futuras.
+   */
+  cardSummaries(today = todayBR()): CardSummary[] {
+    const cards = this.db.prepare("SELECT id FROM accounts WHERE kind = 'CREDIT' ORDER BY name").all() as { id: string }[];
+    const txs = this.db.prepare(`SELECT amount_cents, category, description, bill_id, bill_month,
+        substr(date, 1, 10) AS day
+      FROM transactions WHERE account_id = :id`);
+    const last = this.db.prepare(`SELECT * FROM bills WHERE account_id = :id ORDER BY due_date DESC LIMIT 1`);
+
+    return cards.map(({ id }) => {
+      // Pagamento da fatura anterior entra no cartao como credito: e interno, nao abate a fatura aberta.
+      const rows = (txs.all({ id }) as {
+        amount_cents: number; category: string | null; description: string;
+        bill_id: string | null; bill_month: string | null; day: string;
+      }[]).filter((r) => !isInternal(r.category, r.description));
+
+      const open = rows.filter((r) => r.bill_id === null && r.day <= today);
+      const future = new Map<string, { cents: number; n: number }>();
+      for (const r of rows.filter((r) => r.day > today)) {
+        const month = r.bill_month ?? r.day.slice(0, 7);
+        const cur = future.get(month) ?? { cents: 0, n: 0 };
+        future.set(month, { cents: cur.cents + r.amount_cents, n: cur.n + 1 });
+      }
+      const openMonths = open.map((r) => r.bill_month).filter((m): m is string => !!m).sort();
+      const l = last.get({ id }) as BillRow | undefined;
+
+      return {
+        accountId: id,
+        // Lancamentos de cartao sao negativos (gasto); a fatura e o valor a pagar, positivo.
+        openBill: -open.reduce((s, r) => s + r.amount_cents, 0) / 100,
+        openBillMonth: openMonths.at(-1),
+        lastBill: l
+          ? { total: l.total_cents / 100, dueDate: l.due_date, closingDate: l.closing_date ?? undefined }
+          : undefined,
+        upcoming: [...future.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([month, v]) => ({ month, total: -v.cents / 100, count: v.n })),
+      };
+    });
   }
 
   /** Por padrao so os ativos (saldo > 0); `all` inclui os resgatados. */
@@ -178,19 +261,21 @@ export class Repository {
    * Resumo do mes (yyyy-mm):
    * - gastos = saidas de contas, cartoes e vales; estornos no cartao abatem os gastos;
    * - entradas = so dinheiro entrando nas contas (credito de vale nao conta);
-   * - movimentacoes internas (INTERNAL_CATEGORIES) ficam fora dos dois.
+   * - movimentacoes internas (isInternal: aplicacao/resgate, fatura, entre contas) ficam fora dos dois.
    */
   monthSummary(month: string): MonthSummary {
     const rows = this.db
-      .prepare(`SELECT t.amount_cents, t.category, a.kind FROM transactions t
+      .prepare(`SELECT t.amount_cents, t.category, t.description, a.kind FROM transactions t
         JOIN accounts a ON a.id = t.account_id
         WHERE substr(t.date, 1, 7) = :month`)
-      .all({ month }) as { amount_cents: number; category: string | null; kind: AccountKind }[];
+      .all({ month }) as {
+        amount_cents: number; category: string | null; description: string; kind: AccountKind;
+      }[];
 
     let incomeCents = 0;
     const byCategory = new Map<string, number>();
     for (const r of rows) {
-      if (r.category && INTERNAL_CATEGORIES.has(r.category)) continue;
+      if (isInternal(r.category, r.description)) continue;
       if (r.amount_cents > 0 && r.kind === "BANK") {
         incomeCents += r.amount_cents;
         continue;
@@ -311,6 +396,10 @@ export class Repository {
       where.push("substr(date, 1, 10) <= :to");
       params.to = filter.to;
     }
+    if (!filter.includeFuture) {
+      where.push("substr(date, 1, 10) <= :today");
+      params.today = todayBR();
+    }
     params.limit = filter.limit ?? 500;
 
     const rows = this.db
@@ -336,10 +425,12 @@ function toTransaction(r: TransactionRow): Transaction {
     category: r.category ?? undefined,
     type: r.type ?? undefined,
     billId: r.bill_id ?? undefined,
+    billMonth: r.bill_month ?? undefined,
     installment:
       r.installment_number != null && r.total_installments != null
         ? { number: r.installment_number, total: r.total_installments }
         : undefined,
     source: r.source,
+    internal: isInternal(r.category, r.description),
   };
 }

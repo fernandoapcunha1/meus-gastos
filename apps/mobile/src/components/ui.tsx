@@ -39,19 +39,26 @@ export function IconBubble({ name, color, size = 40 }: { name: IconName; color: 
   );
 }
 
-export function TransactionRow({ icon, iconColor, title, subtitle, amount, badge, onLongPress }: {
+export function TransactionRow({ icon, iconColor, title, subtitle, amount, badge, onLongPress, internal }: {
   icon: IconName; iconColor: string; title: string; subtitle?: string; amount: number;
   badge?: string; onLongPress?: () => void;
+  /** Movimentacao interna (aplicacao, resgate, fatura): cinza e sem cor de gasto/receita. */
+  internal?: boolean;
 }) {
   return (
     <Pressable onLongPress={onLongPress} style={({ pressed }) => [styles.row, pressed && onLongPress && { opacity: 0.6 }]}>
-      <IconBubble name={icon} color={iconColor} />
+      <IconBubble name={icon} color={internal ? colors.textSubtle : iconColor} />
       <View style={styles.rowText}>
         <Text style={font.body} numberOfLines={1}>{title}</Text>
         {subtitle ? <Text style={font.caption} numberOfLines={1}>{subtitle}</Text> : null}
       </View>
       <View style={styles.rowRight}>
-        <Money value={amount} />
+        {internal ? (
+          <Text style={styles.internalAmount}>{money(amount, { signed: true })}</Text>
+        ) : (
+          <Money value={amount} />
+        )}
+        {internal ? <Text style={styles.internalBadge}>interno</Text> : null}
         {badge ? <Text style={styles.badge}>{badge}</Text> : null}
       </View>
     </Pressable>
@@ -93,6 +100,8 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   rowRight: { alignItems: "flex-end", gap: 2 },
   badge: { fontSize: 11, fontWeight: "600", color: colors.pending },
+  internalAmount: { fontSize: 15, fontWeight: "600", color: colors.textSubtle },
+  internalBadge: { fontSize: 11, fontWeight: "600", color: colors.textSubtle },
   chip: {
     paddingHorizontal: spacing.md,
     paddingVertical: 7,

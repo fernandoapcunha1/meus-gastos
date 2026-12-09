@@ -23,7 +23,7 @@ const DAYS = 90;
 
 type Row = {
   id: string; date: string; title: string; subtitle: string; amount: number;
-  icon: IconName; color: string; badge?: string; filters: Filter[];
+  icon: IconName; color: string; badge?: string; filters: Filter[]; internal: boolean;
 };
 
 export default function Transacoes() {
@@ -55,8 +55,9 @@ export default function Transacoes() {
         amount: t.amount,
         icon: categoryIcon(t.category ?? (acc?.kind === "BENEFIT" ? "Vales" : null)),
         color: accountColor(acc),
-        badge: t.status === "PENDING" ? "pendente" : undefined,
+        badge: t.status === "PENDING" && !t.internal ? "pendente" : undefined,
         filters: tags,
+        internal: t.internal,
       };
     });
   }, [accounts.data, txs.data]);
@@ -73,7 +74,8 @@ export default function Transacoes() {
     }
     return [...groups.entries()].map(([title, data]) => ({
       title,
-      total: data.reduce((s, r) => s + r.amount, 0),
+      // Movimentacoes internas (aplicacao, resgate, fatura) nao entram no total do dia.
+      total: data.filter((r) => !r.internal).reduce((s, r) => s + r.amount, 0),
       data,
     }));
   }, [rows, filter, search]);
@@ -137,6 +139,7 @@ export default function Transacoes() {
                 subtitle={item.subtitle}
                 amount={item.amount}
                 badge={item.badge}
+                internal={item.internal}
               />
             </View>
           )}
