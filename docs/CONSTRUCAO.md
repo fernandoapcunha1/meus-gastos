@@ -198,6 +198,12 @@ As colunas `user_group` e `user_internal` nunca são tocadas pela sync. A lista 
   "impressão" da parte nativa e só entrega a atualização para APKs compatíveis. Um update
   publicado depois de mudar algo nativo simplesmente não chega aos APKs antigos (não quebra nada).
 - O primeiro APK com expo-updates é a versão 1.2.0; o 1.1.0 não recebe atualizações.
+- O fingerprint inclui os **scripts do `apps/mobile/package.json`**: mudar um script muda o
+  runtime version e o update deixa de chegar aos APKs instalados. Confira que o "Runtime version"
+  impresso no fim do `eas update` é o mesmo do APK (1.2.0: `7197eb7b…`).
+- O eas-cli novo exige `--environment` em modo não interativo. Enquanto o script não muda (ver
+  acima), publique direto de `apps/mobile`:
+  `npx.cmd eas-cli@latest update --channel preview --environment preview --platform android --message "..."`.
 - Um alerta do Android mostra no máximo 3 botões: para menus maiores, use um modal.
 
 ---
