@@ -8,7 +8,7 @@ App privado de financas pessoais. Plano e status em [docs/PLANO.md](docs/PLANO.m
 
 ## Configurar
 
-Requer Node.js 22.9+ e Git.
+Requer Node.js 24+ e Git.
 
 ```powershell
 npm install
