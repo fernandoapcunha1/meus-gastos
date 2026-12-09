@@ -143,6 +143,28 @@ export type SyncResult = {
   finishedAt: string;
 };
 
+/**
+ * Relatorio de um periodo (aba Relatorios). Mesmas regras do resumo do mes: transferencias
+ * entre contas proprias, pagamento de fatura e o que for interno ficam fora de entradas e gastos.
+ * Valores em reais.
+ */
+export type PeriodReport = {
+  from: string;
+  to: string;
+  income: number;
+  expenses: number;
+  /** Dias do periodo (inclusivo). */
+  days: number;
+  /** Um item por mes do periodo, mesmo sem lancamento ("2026-12"). */
+  months: { month: string; income: number; expenses: number }[];
+  /** "2026-12-09" -> gasto do dia. */
+  daily: Record<string, number>;
+  /** Do maior para o menor; `count` = numero de compras (estornos so abatem o total). */
+  byGroup: { group: GroupKey; total: number; count: number }[];
+  /** As maiores saidas do periodo. */
+  top: Transaction[];
+};
+
 /** GET /api/summary?month=yyyy-mm */
 export type MonthSummary = {
   /** Guardado no mes: aplicado em investimentos - resgatado. */

@@ -1,11 +1,11 @@
 import type {
-  Account, CardSummary, GroupKey, Investment, ItemStatus, MonthSummary, NewManualAccount, NewManualTransaction,
+  Account, CardSummary, GroupKey, Investment, ItemStatus, MonthSummary, PeriodReport, NewManualAccount, NewManualTransaction,
   RecurringExpense, SavingsMonth, SyncResult, Transaction, TransactionPatch,
 } from "@meus-gastos/shared";
 import { autoGroup, isGroupKey, normalizeDescription } from "@meus-gastos/shared";
 import type { Repository, TransactionFilter } from "./db/repository";
 import { inTransaction } from "./db/sql";
-import { recurringExpenses, savingsHistory } from "./insights";
+import { addMonths, recurringExpenses, savingsHistory } from "./insights";
 import { createManualTransaction, ManualEntryError } from "./manual";
 import { statementIds, type StatementLine } from "./statement";
 import type { PluggyClient } from "./pluggy/client";
@@ -44,6 +44,24 @@ export class MeusGastos {
   summary(month: string): MonthSummary {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new ManualEntryError("Mes invalido.", 400);
     return this.repo.monthSummary(month);
+  }
+
+  /** Relatorio de `from` a `to` (yyyy-mm-dd). */
+  report(from: string, to: string): PeriodReport {
+    return this.repo.periodReport(from, to);
+  }
+
+  /** Gastos de um grupo no periodo (detalhe da categoria). */
+  groupExpenses(group: GroupKey, from: string, to: string): Transaction[] {
+    return this.repo.groupExpenses(group, from, to);
+  }
+
+  /** Gasto do grupo nos `count` meses ate `month` (inclusive), do mais antigo ao mais recente. */
+  groupHistory(group: GroupKey, month: string, count = 6): { month: string; total: number }[] {
+    return Array.from({ length: count }, (_, i) => {
+      const m = addMonths(month, i - count + 1);
+      return { month: m, total: Math.max(0, this.repo.monthTotals(m).byGroup.get(group) ?? 0) / 100 };
+    });
   }
 
   cards(): CardSummary[] {

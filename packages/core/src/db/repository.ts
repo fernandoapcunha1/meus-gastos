@@ -1,6 +1,6 @@
 import {
   autoGroup, isGroupKey, isInternal, isInvestmentMovement, normalizeDescription,
-  type Account, type AccountKind, type CardSummary, type GroupKey, type Investment, type MonthSummary,
+  type Account, type AccountKind, type CardSummary, type GroupKey, type Investment, type MonthSummary, type PeriodReport,
   type Source, type Transaction, type TransactionPatch, type TransactionStatus,
 } from "@meus-gastos/shared";
 import type { Db } from "./sql";
@@ -326,24 +326,98 @@ export class Repository {
     let redeemedCents = 0;
     const byGroup = new Map<GroupKey, number>();
     for (const r of rows) {
-      const { internal, group } = resolve(r, rules);
-      if (internal) {
-        const investment = isInvestmentMovement(r.category, r.description) || (r.source === "manual" && group === "investimentos");
+      const f = flowOf(r, rules);
+      if (f.flow === "internal") {
+        const investment = isInvestmentMovement(r.category, r.description) || (r.source === "manual" && f.group === "investimentos");
         if (r.kind === "BANK" && investment) {
           if (r.amount_cents < 0) appliedCents -= r.amount_cents;
           else redeemedCents += r.amount_cents;
         }
-        continue;
+      } else if (f.flow === "income") {
+        incomeCents += f.cents;
+      } else if (f.flow === "expense") {
+        byGroup.set(f.group, (byGroup.get(f.group) ?? 0) + f.cents);
       }
-      if (r.amount_cents > 0 && r.kind === "BANK") {
-        incomeCents += r.amount_cents;
-        continue;
-      }
-      if (r.amount_cents > 0 && r.kind === "BENEFIT") continue;
-      // Saida (negativa) soma ao gasto; estorno no cartao (positivo) abate.
-      byGroup.set(group, (byGroup.get(group) ?? 0) - r.amount_cents);
     }
     return { incomeCents, byGroup, appliedCents, redeemedCents };
+  }
+
+  /**
+   * Relatorio de `from` a `to` (yyyy-mm-dd, inclusivo): entradas, gastos, mes a mes, por dia,
+   * por grupo e maiores gastos. Mesmas regras do resumo do mes (ver `flowOf`).
+   */
+  periodReport(from: string, to: string, topLimit = 5): PeriodReport {
+    const rows = this.db
+      .prepare(`SELECT t.*, a.kind FROM transactions t
+        JOIN accounts a ON a.id = t.account_id
+        WHERE substr(t.date, 1, 10) >= :from AND substr(t.date, 1, 10) <= :to`)
+      .all({ from, to }) as (StoredTransactionRow & { kind: AccountKind })[];
+    const rules = this.rules();
+
+    const months = new Map<string, { income: number; expenses: number }>();
+    for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = nextMonth(m)) months.set(m, { income: 0, expenses: 0 });
+    const daily = new Map<string, number>();
+    const groups = new Map<GroupKey, { cents: number; count: number }>();
+    const outflows: StoredTransactionRow[] = [];
+    let incomeCents = 0;
+    let expensesCents = 0;
+
+    for (const r of rows) {
+      const f = flowOf(r, rules);
+      const month = months.get(r.date.slice(0, 7));
+      if (f.flow === "income") {
+        incomeCents += f.cents;
+        if (month) month.income += f.cents;
+      } else if (f.flow === "expense") {
+        expensesCents += f.cents;
+        if (month) month.expenses += f.cents;
+        const day = r.date.slice(0, 10);
+        daily.set(day, (daily.get(day) ?? 0) + f.cents);
+        const g = groups.get(f.group) ?? { cents: 0, count: 0 };
+        g.cents += f.cents;
+        if (r.amount_cents < 0) {
+          g.count++;
+          outflows.push(r);
+        }
+        groups.set(f.group, g);
+      }
+    }
+
+    const top = outflows
+      .sort((a, b) => a.amount_cents - b.amount_cents || b.date.localeCompare(a.date))
+      .slice(0, topLimit)
+      .map((r) => toTransaction(r, rules));
+    return {
+      from,
+      to,
+      income: incomeCents / 100,
+      expenses: expensesCents / 100,
+      days: Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1,
+      months: [...months].map(([month, v]) => ({ month, income: v.income / 100, expenses: v.expenses / 100 })),
+      daily: Object.fromEntries([...daily].filter(([, c]) => c > 0).map(([d, c]) => [d, c / 100])),
+      byGroup: [...groups]
+        .filter(([, g]) => g.cents > 0)
+        .sort((a, b) => b[1].cents - a[1].cents)
+        .map(([group, g]) => ({ group, total: g.cents / 100, count: g.count })),
+      top,
+    };
+  }
+
+  /** Gastos de um grupo de `from` a `to`, do mais recente para o mais antigo (detalhe da categoria). */
+  groupExpenses(group: GroupKey, from: string, to: string): Transaction[] {
+    const rows = this.db
+      .prepare(`SELECT t.*, a.kind FROM transactions t
+        JOIN accounts a ON a.id = t.account_id
+        WHERE substr(t.date, 1, 10) >= :from AND substr(t.date, 1, 10) <= :to
+        ORDER BY t.date DESC, t.id`)
+      .all({ from, to }) as (StoredTransactionRow & { kind: AccountKind })[];
+    const rules = this.rules();
+    return rows
+      .filter((r) => {
+        const f = flowOf(r, rules);
+        return f.flow === "expense" && f.group === group;
+      })
+      .map((r) => toTransaction(r, rules));
   }
 
   /* ---------------- Correcoes, regras e configuracoes ---------------- */
@@ -591,6 +665,28 @@ export class Repository {
     const rules = this.rules();
     return rows.map((r) => ({ ...toTransaction(r, rules), kind: r.kind }));
   }
+}
+
+function nextMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+}
+
+/**
+ * Como uma transacao entra nos totais (resumo do mes, meta e relatorios usam a mesma regra):
+ * - interna (transferencia entre contas proprias, fatura, aplicacao/resgate, marcada pelo usuario): fora;
+ * - entrada em conta: entrada; credito em vale: fora (a recarga nao e renda);
+ * - o resto e gasto: saida soma, estorno no cartao abate (`cents` negativo).
+ */
+export function flowOf(
+  r: StoredTransactionRow & { kind: AccountKind },
+  rules: Map<string, GroupKey>,
+): { flow: "internal" | "ignore"; group: GroupKey } | { flow: "income" | "expense"; group: GroupKey; cents: number } {
+  const { internal, group } = resolve(r, rules);
+  if (internal) return { flow: "internal", group };
+  if (r.amount_cents > 0 && r.kind === "BANK") return { flow: "income", group, cents: r.amount_cents };
+  if (r.amount_cents > 0 && r.kind === "BENEFIT") return { flow: "ignore", group };
+  return { flow: "expense", group, cents: -r.amount_cents };
 }
 
 /**
