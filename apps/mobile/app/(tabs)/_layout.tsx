@@ -10,6 +10,7 @@ import { useColors } from "../../src/theme";
 const tabs: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
   { name: "index", title: "Inicio", icon: "home-outline", iconActive: "home" },
   { name: "transacoes", title: "Transacoes", icon: "list-outline", iconActive: "list" },
+  { name: "relatorios", title: "Relatórios", icon: "pie-chart-outline", iconActive: "pie-chart" },
   { name: "cartoes", title: "Cartoes", icon: "card-outline", iconActive: "card" },
   { name: "contas", title: "Contas", icon: "wallet-outline", iconActive: "wallet" },
   { name: "metas", title: "Metas", icon: "flag-outline", iconActive: "flag" },
@@ -35,7 +36,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textSubtle,
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       }}
     >
       {tabs.map((t) => (

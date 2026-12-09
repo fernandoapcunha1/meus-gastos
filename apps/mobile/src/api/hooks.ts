@@ -2,7 +2,7 @@
  * Hooks de dados das telas. Mesmos nomes de quando havia API: agora leem o banco do celular
  * pelo nucleo (@meus-gastos/core), sem rede. So a sync fala com a Pluggy.
  */
-import type { NewManualAccount, NewManualTransaction, Source, TransactionPatch } from "@meus-gastos/shared";
+import type { GroupKey, NewManualAccount, NewManualTransaction, Source, TransactionPatch } from "@meus-gastos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alert } from "react-native";
@@ -32,6 +32,23 @@ export function useInvestments() {
 export function useSummary(month = currentMonth()) {
   const { svc } = useData();
   return useQuery({ queryKey: ["summary", month], queryFn: async () => svc.summary(month) });
+}
+
+/** Relatorio de `from` a `to` (yyyy-mm-dd): aba Relatorios. */
+export function useReport(from: string, to: string) {
+  const { svc } = useData();
+  return useQuery({ queryKey: ["report", from, to], queryFn: async () => svc.report(from, to) });
+}
+
+/** Gasto do grupo nos 6 meses ate `month`. */
+export function useGroupHistory(group: GroupKey, month: string) {
+  const { svc } = useData();
+  return useQuery({ queryKey: ["groupHistory", group, month], queryFn: async () => svc.groupHistory(group, month, 6) });
+}
+
+export function useGroupExpenses(group: GroupKey, from: string, to: string) {
+  const { svc } = useData();
+  return useQuery({ queryKey: ["groupExpenses", group, from, to], queryFn: async () => svc.groupExpenses(group, from, to) });
 }
 
 export type TxFilter = { accountId?: string; from?: string; to?: string; limit?: number; source?: Source };

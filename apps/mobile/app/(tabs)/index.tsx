@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { currentMonth, useAccounts, useCards, useInvestments, useSummary, useTransactions, useRefresh } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
-import { DonutChart, toSlices } from "../../src/components/DonutChart";
+import { Donut, toSlices } from "../../src/components/charts";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow } from "../../src/components/ui";
 import { dayLabel, fullDate, monthKeyLabel, rateLabel } from "../../src/format";
 import { useMoney } from "../../src/privacy";
@@ -226,9 +226,10 @@ export default function Inicio() {
         <>
           <SectionHeader title="De onde vem cada gasto" />
           <Card>
-            <DonutChart
-              format={money}
+            <Donut
+              centerLabel="Gastos"
               slices={toSlices(s.byGroup.map((g) => ({ key: g.group, label: groupLabel(g.group), value: g.total, color: groupColor(g.group) })))}
+              onSelect={(g) => router.push(`/categoria/${g}?month=${month}`)}
             />
           </Card>
         </>

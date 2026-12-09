@@ -62,3 +62,37 @@ export function monthKeyLabel(key: string): string {
   const [y, m] = key.split("-").map(Number);
   return monthLabel(new Date(y, m - 1, 1));
 }
+
+const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "2027-01" -> "jan" (ou "jan/27" com `withYear`). */
+export function monthShort(key: string, withYear = false): string {
+  const [y, m] = key.split("-").map(Number);
+  return withYear ? `${MONTHS_SHORT[m - 1]}/${String(y).slice(2)}` : MONTHS_SHORT[m - 1];
+}
+
+/** Eixo dos graficos: 1500 -> "1,5 mil", 2300000 -> "2,3 mi". */
+export function compact(value: number): string {
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  const fmt = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: n < 10 ? 1 : 0 });
+  if (abs >= 1_000_000) return `${sign}${fmt(abs / 1_000_000)} mi`;
+  if (abs >= 1000) return `${sign}${fmt(abs / 1000)} mil`;
+  return `${sign}${Math.round(abs)}`;
+}
+
+/** 0.234 -> "23%" */
+export function percent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+/** "2026-12" -> "2026-12-01" */
+export function monthStart(month: string): string {
+  return `${month}-01`;
+}
+
+/** "2026-02" -> "2026-02-28" */
+export function monthEnd(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+}

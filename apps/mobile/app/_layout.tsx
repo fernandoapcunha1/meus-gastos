@@ -54,6 +54,7 @@ function ThemedStack() {
         <Stack.Screen name="scan" options={{ title: "Escanear QR do PC" }} />
         <Stack.Screen name="importar" options={{ presentation: "modal", title: "Importar dados" }} />
         <Stack.Screen name="transacao/[id]" options={{ title: "Transacao" }} />
+        <Stack.Screen name="categoria/[group]" options={{ title: "Categoria" }} />
         <Stack.Screen name="meta" options={{ presentation: "modal", title: "Meta de economia" }} />
       </Stack>
     </NavigationTheme>
