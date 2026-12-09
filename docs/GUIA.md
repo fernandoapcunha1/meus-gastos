@@ -112,11 +112,11 @@ Para não digitar tudo, importe o extrato que o seu banco exporta:
   de cada dia não inclui movimentações internas.
 - **Cartões** (só aparece com banco conectado): fatura aberta, última fatura e parcelas futuras.
 - **Contas:** suas contas manuais, com saldo, botões Gastei/Recebi e a lista de lançamentos.
-- **Metas:** meta de economia mensal, histórico mês a mês e gastos que se repetem todo mês
+- **Planejamento:** meta de economia mensal, histórico do que foi guardado, entradas × gastos mês a mês e gastos que se repetem todo mês
   (assinaturas, aluguel...).
 
 **Gasto do mês** conta pela data da compra. **Guardado** é o que você aplicou em investimentos
-menos o que resgatou no mês. Para mudar o valor da meta, use o lápis na aba Metas.
+menos o que resgatou no mês. Para mudar o valor da meta, use o lápis na aba Planejamento.
 
 ---
 

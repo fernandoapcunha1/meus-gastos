@@ -12,7 +12,7 @@ const tabs: { name: string; title: string; icon: IconName; iconActive: IconName 
   { name: "transacoes", title: "Transacoes", icon: "list-outline", iconActive: "list" },
   { name: "cartoes", title: "Cartoes", icon: "card-outline", iconActive: "card" },
   { name: "contas", title: "Contas", icon: "wallet-outline", iconActive: "wallet" },
-  { name: "metas", title: "Metas", icon: "flag-outline", iconActive: "flag" },
+  { name: "metas", title: "Planejamento", icon: "compass-outline", iconActive: "compass" },
 ];
 
 export default function TabsLayout() {

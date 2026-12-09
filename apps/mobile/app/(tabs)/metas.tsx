@@ -13,7 +13,7 @@ import { makeStyles, radius, spacing, useColors, useFont } from "../../src/theme
 
 const SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
-export default function Metas() {
+export default function Planejamento() {
   const colors = useColors();
   const styles = useStyles();
   const font = useFont();
@@ -26,8 +26,8 @@ export default function Metas() {
   const queries = [savings, recurring, accounts];
   const { refreshing, refresh } = useRefresh();
   const error = queries.find((q) => q.error)?.error;
-  if (error) return <Screen title="Metas"><ErrorState error={error} onRetry={refresh} /></Screen>;
-  if (!savings.data || !recurring.data || !accounts.data) return <Screen title="Metas"><Loading /></Screen>;
+  if (error) return <Screen title="Planejamento"><ErrorState error={error} onRetry={refresh} /></Screen>;
+  if (!savings.data || !recurring.data || !accounts.data) return <Screen title="Planejamento"><Loading /></Screen>;
 
   const months = savings.data;
   const current = months.find((m) => m.current);
@@ -51,7 +51,7 @@ export default function Metas() {
   );
 
   return (
-    <Screen title="Metas" right={editButton} refreshing={refreshing} onRefresh={refresh}>
+    <Screen title="Planejamento" right={editButton} refreshing={refreshing} onRefresh={refresh}>
       <Card style={styles.hero}>
         <Text style={styles.heroLabel}>Guardado em {current ? monthKeyLabel(current.month).toLowerCase() : "este mes"}</Text>
         <Text style={styles.heroValue}>{money(saved)}</Text>

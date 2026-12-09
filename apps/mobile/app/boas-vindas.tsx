@@ -202,7 +202,7 @@ export default function BoasVindas() {
               <Tip icon="add-circle-outline" text="Toque no + do Inicio para lancar um gasto ou uma entrada." />
               <Tip icon="pricetags-outline" text="A categoria vem sugerida. Se trocar, o app lembra para as proximas vezes." />
               <Tip icon="document-text-outline" text="Na aba Contas, importe o extrato do banco (OFX ou CSV) para nao digitar tudo." />
-              <Tip icon="flag-outline" text="Na aba Metas, defina quanto quer guardar por mes. Lance o que guardou na categoria Investimentos." />
+              <Tip icon="compass-outline" text="Na aba Planejamento, defina quanto quer guardar por mes. Lance o que guardou na categoria Investimentos." />
               <Pressable style={styles.button} onPress={finish}>
                 <Text style={styles.buttonText}>Comecar</Text>
               </Pressable>
