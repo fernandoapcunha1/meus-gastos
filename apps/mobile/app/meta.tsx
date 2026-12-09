@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSavings, useSetGoal } from "../src/api/hooks";
 import { money, parseMoney } from "../src/format";
-import { colors, radius, spacing } from "../src/theme";
+import { makeStyles, radius, spacing } from "../src/theme";
 
 export default function EditarMeta() {
+  const styles = useStyles();
   const router = useRouter();
   const savings = useSavings(12);
   const setGoal = useSetGoal();
@@ -54,7 +55,7 @@ export default function EditarMeta() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   content: { padding: spacing.lg },
   label: { fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: spacing.md },
   amountBox: {
@@ -67,6 +68,6 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   chipText: { fontSize: 13, fontWeight: "600", color: colors.textMuted },
   hint: { fontSize: 12, color: colors.textSubtle, marginTop: spacing.lg },
-  save: { marginTop: spacing.xl, backgroundColor: colors.primary, paddingVertical: 16, borderRadius: radius.md, alignItems: "center" },
+  save: { marginTop: spacing.xl, backgroundColor: colors.primarySolid, paddingVertical: 16, borderRadius: radius.md, alignItems: "center" },
   saveText: { color: "#fff", fontSize: 17, fontWeight: "700" },
-});
+}));

@@ -8,7 +8,7 @@ import { Chip, Divider, TransactionRow, type IconName } from "../../src/componen
 import { dayLabel } from "../../src/format";
 import { useMoney, usePrivacy } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon, groupLabel } from "../../src/present";
-import { colors, font, radius, spacing } from "../../src/theme";
+import { makeStyles, radius, spacing, useColors, useFont } from "../../src/theme";
 
 /** "todas", "cartoes", "manuais" ou "inst:<instituicao>" (um filtro por banco conectado). */
 type Filter = string;
@@ -21,6 +21,9 @@ type Row = {
 };
 
 export default function Transacoes() {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   const money = useMoney();
   const { hidden } = usePrivacy();
   const router = useRouter();
@@ -156,7 +159,7 @@ export default function Transacoes() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   top: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.md },
   search: {
@@ -176,4 +179,4 @@ const styles = StyleSheet.create({
   dayTotal: { fontSize: 13, color: colors.textSubtle },
   item: { backgroundColor: colors.surface, paddingHorizontal: spacing.md },
   empty: { textAlign: "center", color: colors.textMuted, marginTop: spacing.xl },
-});
+}));

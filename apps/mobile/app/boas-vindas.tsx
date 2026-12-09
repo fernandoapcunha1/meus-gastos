@@ -9,7 +9,7 @@ import { MIN_PASSPHRASE, setPassphrase } from "../src/data/backup";
 import { useData } from "../src/data/store";
 import { parseMoney } from "../src/format";
 import { VALE_IDS } from "../src/present";
-import { colors, font, radius, spacing } from "../src/theme";
+import { makeStyles, radius, spacing, useColors, useFont } from "../src/theme";
 
 type Step = "inicio" | "contas" | "backup" | "pronto";
 
@@ -26,6 +26,9 @@ const PRESETS: Draft[] = [
  * e a senha do backup. O PIN ja e pedido antes, pela tela de bloqueio.
  */
 export default function BoasVindas() {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   const router = useRouter();
   const qc = useQueryClient();
   const { svc, setWithoutBank } = useData();
@@ -212,6 +215,9 @@ export default function BoasVindas() {
 }
 
 function Option({ icon, title, text, onPress }: { icon: IconName; title: string; text: string; onPress: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [pressed && { opacity: 0.7 }]}>
       <Card style={styles.option}>
@@ -227,6 +233,9 @@ function Option({ icon, title, text, onPress }: { icon: IconName; title: string;
 }
 
 function Safety({ icon, text }: { icon: IconName; text: string }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   return (
     <View style={styles.safety}>
       <Ionicons name={icon} size={18} color={colors.income} />
@@ -236,6 +245,8 @@ function Safety({ icon, text }: { icon: IconName; text: string }) {
 }
 
 function Tip({ icon, text }: { icon: IconName; text: string }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.tip}>
       <Ionicons name={icon} size={22} color={colors.primary} />
@@ -244,7 +255,7 @@ function Tip({ icon, text }: { icon: IconName; text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xl, paddingBottom: spacing.xl * 2 },
   title: { ...font.title, marginTop: spacing.lg, marginBottom: spacing.md },
@@ -261,9 +272,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.lg, marginTop: spacing.md,
     paddingVertical: 12, fontSize: 16, color: colors.text, borderWidth: 1, borderColor: colors.border,
   },
-  button: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 16, alignItems: "center", marginTop: spacing.xl },
+  button: { backgroundColor: colors.primarySolid, borderRadius: radius.md, paddingVertical: 16, alignItems: "center", marginTop: spacing.xl },
   buttonText: { color: "#fff", fontSize: 17, fontWeight: "700" },
   skip: { alignItems: "center", paddingVertical: spacing.lg },
   skipText: { color: colors.textMuted, fontSize: 14 },
   tip: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.lg },
-});
+}));

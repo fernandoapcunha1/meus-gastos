@@ -10,9 +10,12 @@ import { Card, Divider, IconBubble, SectionHeader, TransactionRow } from "../../
 import { dayLabel, fullDate, monthKeyLabel, rateLabel } from "../../src/format";
 import { useMoney } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon, groupLabel, institutionColor } from "../../src/present";
-import { colors, font, radius, spacing } from "../../src/theme";
+import { makeStyles, radius, spacing, useColors, useFont } from "../../src/theme";
 
 export default function Inicio() {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   const money = useMoney();
   const router = useRouter();
   const thisMonth = currentMonth();
@@ -278,7 +281,7 @@ function monthEnd(month: string): string {
   return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   monthNav: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
     marginTop: spacing.lg, marginBottom: spacing.sm,
@@ -286,7 +289,7 @@ const styles = StyleSheet.create({
   monthArrow: { padding: spacing.xs },
   monthText: { fontSize: 17, fontWeight: "700", color: colors.text, textAlign: "center" },
   monthHint: { fontSize: 11, color: colors.textSubtle, textAlign: "center" },
-  hero: { backgroundColor: colors.primary, borderColor: colors.primary, marginTop: spacing.md, padding: spacing.xl },
+  hero: { backgroundColor: colors.primarySolid, borderColor: colors.primarySolid, marginTop: spacing.md, padding: spacing.xl },
   heroLabel: { color: "#ffffffcc", fontSize: 14, fontWeight: "600" },
   heroValue: { color: "#fff", fontSize: 34, fontWeight: "700", marginTop: spacing.xs },
   heroStats: { flexDirection: "row", marginTop: spacing.lg, backgroundColor: "#ffffff1a", borderRadius: radius.md, padding: spacing.md },
@@ -310,4 +313,4 @@ const styles = StyleSheet.create({
   catValue: { fontSize: 14, fontWeight: "600", color: colors.text },
   barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted, overflow: "hidden" },
   barFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
-});
+}));

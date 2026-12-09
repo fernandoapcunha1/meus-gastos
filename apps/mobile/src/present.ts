@@ -1,7 +1,7 @@
 /** Como exibir contas, vales e categorias (cores, icones, nomes). */
 import { GROUPS, type Account, type GroupKey } from "@meus-gastos/shared";
 import type { IconName } from "./components/ui";
-import { colors } from "./theme";
+import { palette } from "./theme";
 
 export const VALE_IDS = { refeicao: "vale-refeicao", alimentacao: "vale-alimentacao" } as const;
 
@@ -10,7 +10,7 @@ export function isVale(accountId: string): boolean {
 }
 
 export function institutionColor(institution?: string): string {
-  return (institution && colors.institutions[institution]) || colors.primary;
+  return (institution && palette.institutions[institution]) || palette.brand;
 }
 
 /** Conta criada pelo usuario (nao veio da Pluggy e nao e um dos vales). */
@@ -22,13 +22,13 @@ export function isManualAccount(account?: Pick<Account, "id" | "source">): boole
 function manualColor(id: string): string {
   let h = 0;
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return colors.manual[h % colors.manual.length];
+  return palette.manual[h % palette.manual.length];
 }
 
 export function accountColor(account?: Pick<Account, "id" | "institution" | "source">): string {
-  if (!account) return colors.textMuted;
-  if (account.id === VALE_IDS.refeicao) return colors.refeicao;
-  if (account.id === VALE_IDS.alimentacao) return colors.alimentacao;
+  if (!account) return "#87969b";
+  if (account.id === VALE_IDS.refeicao) return palette.refeicao;
+  if (account.id === VALE_IDS.alimentacao) return palette.alimentacao;
   if (isManualAccount(account)) return manualColor(account.id);
   return institutionColor(account.institution);
 }

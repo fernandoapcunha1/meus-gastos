@@ -7,11 +7,14 @@ import { Card, Divider, IconBubble, Money } from "../../src/components/ui";
 import { fullDate } from "../../src/format";
 import { useMoney, usePrivacy } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon, groupLabel } from "../../src/present";
-import { colors, font, radius, spacing } from "../../src/theme";
+import { makeStyles, radius, spacing, useColors, useFont } from "../../src/theme";
 
 const GROUP_KEYS = Object.keys(GROUPS) as GroupKey[];
 
 export default function TransacaoDetalhe() {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   const money = useMoney();
   const { hidden } = usePrivacy();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -142,7 +145,7 @@ export default function TransacaoDetalhe() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 2 },
   header: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xl },
   title: { fontSize: 17, fontWeight: "700", color: colors.text, textAlign: "center" },
@@ -158,4 +161,4 @@ const styles = StyleSheet.create({
   groupText: { fontSize: 12, fontWeight: "600", color: colors.textMuted, textAlign: "center" },
   reset: { alignItems: "center", paddingVertical: spacing.lg },
   resetText: { color: colors.accent, fontWeight: "600" },
-});
+}));

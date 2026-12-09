@@ -2,15 +2,18 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps, ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useMoney } from "../privacy";
-import { colors, font, radius, spacing } from "../theme";
+import { makeStyles, radius, readableOn, spacing, useColors, useFont } from "../theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  const styles = useStyles();
+  const font = useFont();
   return (
     <View style={styles.sectionHeader}>
       <Text style={font.section}>{title}</Text>
@@ -27,12 +30,15 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
 export function Money({ value, size = 15, colored = true, signed = true, weight = "600" }: {
   value: number; size?: number; colored?: boolean; signed?: boolean; weight?: "400" | "600" | "700";
 }) {
+  const colors = useColors();
   const money = useMoney();
   const color = !colored ? colors.text : value < 0 ? colors.expense : value > 0 ? colors.income : colors.text;
   return <Text style={{ fontSize: size, fontWeight: weight, color }}>{money(value, { signed })}</Text>;
 }
 
-export function IconBubble({ name, color, size = 40 }: { name: IconName; color: string; size?: number }) {
+export function IconBubble({ name, color: base, size = 40 }: { name: IconName; color: string; size?: number }) {
+  const styles = useStyles();
+  const color = readableOn(base, useColors());
   return (
     <View style={[styles.bubble, { width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}1f` }]}>
       <Ionicons name={name} size={size * 0.5} color={color} />
@@ -46,6 +52,9 @@ export function TransactionRow({ icon, iconColor, title, subtitle, amount, badge
   /** Movimentacao interna (aplicacao, resgate, fatura): cinza e sem cor de gasto/receita. */
   internal?: boolean;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   const money = useMoney();
   return (
     <Pressable
@@ -71,9 +80,12 @@ export function TransactionRow({ icon, iconColor, title, subtitle, amount, badge
   );
 }
 
-export function Chip({ label, active, onPress, color = colors.primary }: {
+export function Chip({ label, active, onPress, color: tint }: {
   label: string; active: boolean; onPress: () => void; color?: string;
 }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const color = tint ?? colors.primarySolid;
   return (
     <Pressable onPress={onPress} style={[styles.chip, active && { backgroundColor: color, borderColor: color }]}>
       <Text style={[styles.chipText, active && { color: "#fff" }]}>{label}</Text>
@@ -81,11 +93,38 @@ export function Chip({ label, active, onPress, color = colors.primary }: {
   );
 }
 
+/** Seletor segmentado: "Automatico | Claro | Escuro". */
+export function Segmented<K extends string>({ options, value, onChange }: {
+  options: { key: K; label: string }[]; value: K; onChange: (k: K) => void;
+}) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <View style={styles.segment}>
+      {options.map((o) => {
+        const active = o.key === value;
+        return (
+          <Pressable
+            key={o.key}
+            onPress={() => onChange(o.key)}
+            style={[styles.segmentItem, active && { backgroundColor: colors.surface }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+          >
+            <Text style={[styles.segmentText, active && { color: colors.text }]} numberOfLines={1}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Divider() {
+  const styles = useStyles();
   return <View style={styles.divider} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -117,5 +156,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   chipText: { fontSize: 13, fontWeight: "600", color: colors.textMuted },
+  segment: { flexDirection: "row", backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: 3 },
+  segmentItem: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: radius.md - 3 },
+  segmentText: { fontSize: 13, fontWeight: "600", color: colors.textMuted },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 52 },
-});
+}));

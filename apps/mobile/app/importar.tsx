@@ -5,13 +5,16 @@ import { Card } from "../src/components/ui";
 import { decrypt, downloadBackup, MIN_PASSPHRASE, pickBackupFile, setPassphrase } from "../src/data/backup";
 import { useSettings } from "../src/api/settings";
 import { useData } from "../src/data/store";
-import { colors, font, radius, spacing } from "../src/theme";
+import { makeStyles, radius, spacing, useColors, useFont } from "../src/theme";
 
 /**
  * Traz dados para o celular a partir de um backup criptografado: do PC (link vindo do QR
  * do npm run pair) ou de um arquivo (.db.enc). Substitui tudo o que esta no celular.
  */
 export default function Importar() {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   const router = useRouter();
   const { url } = useLocalSearchParams<{ url?: string }>();
   // Depois de trocar o banco, o app sincroniza sozinho com a Pluggy se estiver desatualizado.
@@ -95,7 +98,7 @@ export default function Importar() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 2 },
   text: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
   label: { fontSize: 13, fontWeight: "700", color: colors.textMuted, marginTop: spacing.xl, marginBottom: spacing.sm },
@@ -103,8 +106,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.lg,
     paddingVertical: 12, fontSize: 15, color: colors.text, borderWidth: 1, borderColor: colors.border,
   },
-  button: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 14, alignItems: "center", marginTop: spacing.lg },
+  button: { backgroundColor: colors.primarySolid, borderRadius: radius.md, paddingVertical: 14, alignItems: "center", marginTop: spacing.lg },
   buttonText: { color: "#fff", fontSize: 15, fontWeight: "700" },
   skip: { marginTop: spacing.xl, alignItems: "center" },
   skipText: { color: colors.textMuted, fontWeight: "600" },
-});
+}));

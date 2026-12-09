@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useState, type ReactNode } from "react";
 import { Alert, BackHandler, Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, spacing } from "../theme";
+import { makeStyles, spacing, useColors } from "../theme";
 import { useLock } from "./lock";
 
 const MAX_LEN = 6;
@@ -11,6 +11,7 @@ const BLOCK_MS = 30_000;
 
 /** Cobre o app inteiro (inclusive modais) enquanto estiver bloqueado ou criando o PIN. */
 export function LockGate() {
+  const styles = useStyles();
   const lock = useLock();
   const visible = lock.state !== "unlocked";
   const onBack = () => {
@@ -27,6 +28,7 @@ export function LockGate() {
 }
 
 function UnlockPin() {
+  const styles = useStyles();
   const { pinLength, bioEnabled, checkPin, unlockWithBio } = useLock();
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
@@ -88,6 +90,7 @@ function UnlockPin() {
 }
 
 function SetupPin() {
+  const styles = useStyles();
   const { hasPin, bioAvailable, savePin, cancelSetup, skipSetup } = useLock();
   const [first, setFirst] = useState<string | null>(null);
   const [pin, setPin] = useState("");
@@ -143,10 +146,12 @@ function SetupPin() {
 }
 
 function Header({ icon, title, message, error }: { icon: "lock-closed" | "shield-checkmark"; title: string; message: string; error: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.header}>
       <View style={styles.badge}>
-        <Ionicons name={icon} size={30} color={colors.primary} />
+        <Ionicons name={icon} size={30} color={colors.primarySolid} />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={[styles.message, error && styles.messageError]}>{message}</Text>
@@ -155,6 +160,7 @@ function Header({ icon, title, message, error }: { icon: "lock-closed" | "shield
 }
 
 function Dots({ filled, total }: { filled: number; total: number }) {
+  const styles = useStyles();
   return (
     <View style={styles.dots}>
       {Array.from({ length: total }, (_, i) => (
@@ -167,6 +173,7 @@ function Dots({ filled, total }: { filled: number; total: number }) {
 function Keypad({ onDigit, onDelete, extra, disabled }: {
   onDigit: (d: string) => void; onDelete: () => void; extra?: ReactNode; disabled?: boolean;
 }) {
+  const styles = useStyles();
   const rows = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"]];
   const digit = (d: string) => (
     <Pressable key={d} onPress={() => onDigit(d)} disabled={disabled}
@@ -188,8 +195,8 @@ function Keypad({ onDigit, onDelete, extra, disabled }: {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.primary, justifyContent: "center", paddingVertical: spacing.xl },
+const useStyles = makeStyles((colors, font) => ({
+  container: { flex: 1, backgroundColor: colors.primarySolid, justifyContent: "center", paddingVertical: spacing.xl },
   header: { alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.xl },
   badge: { width: 64, height: 64, borderRadius: 32, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", marginBottom: spacing.sm },
   title: { color: "#fff", fontSize: 22, fontWeight: "700" },
@@ -205,6 +212,6 @@ const styles = StyleSheet.create({
   keyText: { color: "#fff", fontSize: 30, fontWeight: "500" },
   footer: { alignItems: "center", gap: spacing.lg, marginTop: spacing.xl },
   continue: { backgroundColor: "#fff", borderRadius: 999, paddingHorizontal: spacing.xl * 1.5, paddingVertical: 12 },
-  continueText: { color: colors.primary, fontSize: 16, fontWeight: "700" },
+  continueText: { color: colors.primarySolid, fontSize: 16, fontWeight: "700" },
   link: { color: "#ffffffcc", fontSize: 15, fontWeight: "600" },
-});
+}));

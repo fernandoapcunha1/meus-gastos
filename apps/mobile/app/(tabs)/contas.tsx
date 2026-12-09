@@ -12,7 +12,7 @@ import { Card, Divider, IconBubble, SectionHeader, TransactionRow, type IconName
 import { dayLabel, parseMoney } from "../../src/format";
 import { useMoney } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon, VALE_IDS } from "../../src/present";
-import { colors, font, radius, spacing } from "../../src/theme";
+import { makeStyles, radius, spacing, useColors, useFont } from "../../src/theme";
 
 const ICONS: Record<string, IconName> = {
   [VALE_IDS.refeicao]: "restaurant-outline",
@@ -33,6 +33,9 @@ function spentThisMonth(txs: Transaction[], accountId: string): number {
 }
 
 export default function Contas() {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   const money = useMoney();
   const router = useRouter();
   const accounts = useAccounts();
@@ -242,6 +245,7 @@ export default function Contas() {
 function ActionButton({ icon, label, color, filled, onPress }: {
   icon: IconName; label: string; color: string; filled?: boolean; onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -257,7 +261,7 @@ function ActionButton({ icon, label, color, filled, onPress }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   account: { marginTop: spacing.md },
   accountTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   accountName: { fontSize: 16, fontWeight: "700", color: colors.text },
@@ -288,4 +292,4 @@ const styles = StyleSheet.create({
   dialogActions: { flexDirection: "row", justifyContent: "flex-end", gap: spacing.lg },
   dialogButton: { paddingVertical: spacing.sm, paddingHorizontal: spacing.sm },
   dialogButtonText: { color: colors.primary, fontWeight: "700", fontSize: 15 },
-});
+}));

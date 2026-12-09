@@ -9,7 +9,7 @@ import { Card, Divider, SectionHeader, TransactionRow } from "../../src/componen
 import { dayLabel, fullDate, monthKeyLabel } from "../../src/format";
 import { useMoney, usePrivacy } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon } from "../../src/present";
-import { colors, radius, spacing } from "../../src/theme";
+import { makeStyles, radius, spacing } from "../../src/theme";
 
 const DAYS = 45;
 
@@ -26,6 +26,7 @@ function debitPurchases(list: Transaction[], accountId: string): Transaction[] {
 }
 
 export default function Cartoes() {
+  const styles = useStyles();
   const money = useMoney();
   const { hidden } = usePrivacy();
   const router = useRouter();
@@ -249,7 +250,7 @@ export default function Cartoes() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   selector: { flexGrow: 1, gap: spacing.md, marginTop: spacing.md },
   cardVisual: { borderRadius: radius.lg, padding: spacing.lg, minHeight: 150, justifyContent: "flex-end", gap: 2 },
   cardInactive: { opacity: 0.45 },
@@ -264,4 +265,4 @@ const styles = StyleSheet.create({
   tip: { fontSize: 12, color: colors.textSubtle, marginBottom: spacing.sm, marginTop: -4 },
   barTrack: { height: 8, borderRadius: 4, backgroundColor: colors.surfaceMuted, overflow: "hidden" },
   barFill: { height: 8, borderRadius: 4 },
-});
+}));

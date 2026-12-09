@@ -8,11 +8,14 @@ import { Card, Divider, SectionHeader, TransactionRow } from "../../src/componen
 import { dayLabel, monthKeyLabel } from "../../src/format";
 import { useMoney } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon, groupLabel } from "../../src/present";
-import { colors, font, radius, spacing } from "../../src/theme";
+import { makeStyles, radius, spacing, useColors, useFont } from "../../src/theme";
 
 const SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 export default function Metas() {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   const money = useMoney();
   const router = useRouter();
   const savings = useSavings(12);
@@ -162,6 +165,7 @@ export default function Metas() {
 }
 
 function Legend({ color, label }: { color: string; label: string }) {
+  const styles = useStyles();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: color }} />
@@ -170,10 +174,10 @@ function Legend({ color, label }: { color: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   edit: { flexDirection: "row", alignItems: "center", gap: 4, paddingBottom: 4 },
   editText: { color: colors.accent, fontWeight: "700" },
-  hero: { backgroundColor: colors.primary, borderColor: colors.primary, marginTop: spacing.md, padding: spacing.xl, gap: spacing.sm },
+  hero: { backgroundColor: colors.primarySolid, borderColor: colors.primarySolid, marginTop: spacing.md, padding: spacing.xl, gap: spacing.sm },
   heroLabel: { color: "#ffffffcc", fontSize: 14, fontWeight: "600" },
   heroValue: { color: "#fff", fontSize: 32, fontWeight: "700" },
   heroTrack: { height: 10, borderRadius: 5, backgroundColor: "#ffffff33", overflow: "hidden", marginTop: spacing.xs },
@@ -195,4 +199,4 @@ const styles = StyleSheet.create({
   monthRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 10 },
   monthValue: { fontSize: 15, fontWeight: "600" },
   footnote: { fontSize: 12, color: colors.textSubtle, marginTop: spacing.md, lineHeight: 17 },
-});
+}));

@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { testPluggy, useSync } from "../src/api/hooks";
 import { normalize, useSettings } from "../src/api/settings";
-import { Card } from "../src/components/ui";
+import { Card, Segmented } from "../src/components/ui";
 import { backupDate, getPassphrase, listBackups, MIN_PASSPHRASE, setPassphrase, shareLatestBackup } from "../src/data/backup";
 import { useData } from "../src/data/store";
 import { useLock } from "../src/security/lock";
-import { colors, font, radius, spacing } from "../src/theme";
+import { makeStyles, radius, spacing, useColors, useFont, useTheme, type ThemePref } from "../src/theme";
 import { askToRestart, fetchUpdate, versionLabel } from "../src/updates";
 
 function when(iso?: string | Date): string {
@@ -17,11 +17,15 @@ function when(iso?: string | Date): string {
 }
 
 export default function Config() {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   const router = useRouter();
   const { settings, save, clear } = useSettings();
   const { lastSyncAt, lastSyncError, backupNow, withoutBank, setWithoutBank } = useData();
   const sync = useSync();
   const lock = useLock();
+  const theme = useTheme();
   const [clientId, setClientId] = useState(settings?.clientId ?? "");
   const [secret, setSecret] = useState("");
   const [items, setItems] = useState(settings?.itemIds.join(", ") ?? "");
@@ -234,6 +238,20 @@ export default function Config() {
         </Pressable>
       </Card>
 
+      <Text style={styles.label}>Aparencia</Text>
+      <Card style={{ gap: spacing.md }}>
+        <Segmented<ThemePref>
+          options={[
+            { key: "system", label: "Automatico" },
+            { key: "light", label: "Claro" },
+            { key: "dark", label: "Escuro" },
+          ]}
+          value={theme.pref}
+          onChange={theme.setPref}
+        />
+        <Text style={styles.text}>Automatico segue o tema do celular.</Text>
+      </Card>
+
       <Text style={styles.label}>Seguranca</Text>
       <Card style={{ gap: spacing.md }}>
         <Text style={styles.text}>
@@ -285,7 +303,7 @@ export default function Config() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 2 },
   intro: { gap: spacing.sm, marginBottom: spacing.lg },
   text: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
@@ -295,11 +313,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.lg,
     paddingVertical: 12, fontSize: 15, color: colors.text, borderWidth: 1, borderColor: colors.border,
   },
-  button: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 14, alignItems: "center", marginTop: spacing.sm },
+  button: { backgroundColor: colors.primarySolid, borderRadius: radius.md, paddingVertical: 14, alignItems: "center", marginTop: spacing.sm },
   buttonText: { color: "#fff", fontSize: 15, fontWeight: "700" },
   buttonOutline: { borderColor: colors.primary, borderWidth: 1.5, borderRadius: radius.md, paddingVertical: 13, alignItems: "center", marginTop: spacing.md },
   buttonOutlineText: { color: colors.primary, fontSize: 15, fontWeight: "700" },
   switchRow: { flexDirection: "row", alignItems: "center" },
   danger: { marginTop: spacing.xl * 1.5, alignItems: "center" },
   dangerText: { color: colors.expense, fontWeight: "600" },
-});
+}));

@@ -4,9 +4,10 @@ import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { testPluggy } from "../src/api/hooks";
 import { parsePair, useSettings } from "../src/api/settings";
-import { colors, radius, spacing } from "../src/theme";
+import { makeStyles, radius, spacing } from "../src/theme";
 
 export default function Scan() {
+  const styles = useStyles();
   const router = useRouter();
   const { save } = useSettings();
   const [permission, requestPermission] = useCameraPermissions();
@@ -63,11 +64,11 @@ export default function Scan() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl, gap: spacing.lg },
   text: { fontSize: 15, color: colors.text, textAlign: "center" },
-  button: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: spacing.xl },
+  button: { backgroundColor: colors.primarySolid, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: spacing.xl },
   buttonText: { color: "#fff", fontWeight: "700" },
   footer: { position: "absolute", bottom: 0, left: 0, right: 0, padding: spacing.xl, backgroundColor: "#000000b3" },
   footerText: { color: "#fff", fontSize: 15, textAlign: "center" },
-});
+}));

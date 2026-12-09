@@ -5,7 +5,7 @@ import { useSettings } from "../../src/api/settings";
 import { useData } from "../../src/data/store";
 import { Loading } from "../../src/components/states";
 import type { IconName } from "../../src/components/ui";
-import { colors } from "../../src/theme";
+import { useColors } from "../../src/theme";
 
 const tabs: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
   { name: "index", title: "Inicio", icon: "home-outline", iconActive: "home" },
@@ -16,6 +16,7 @@ const tabs: { name: string; title: string; icon: IconName; iconActive: IconName 
 ];
 
 export default function TabsLayout() {
+  const colors = useColors();
   const { loading, settings } = useSettings();
   const { withoutBank } = useData();
   const accounts = useAccounts();

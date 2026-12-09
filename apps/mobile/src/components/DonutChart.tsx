@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
-import { colors, spacing } from "../theme";
+import { makeStyles, spacing } from "../theme";
 
 export type Slice = { key: string; label: string; value: number; color: string };
 
@@ -30,6 +30,7 @@ const GAP = 2;
 
 /** Rosca com legenda; tocar numa fatia ou linha mostra o valor no centro. */
 export function DonutChart({ slices, format }: { slices: Slice[]; format: (v: number) => string }) {
+  const styles = useStyles();
   const [selected, setSelected] = useState<string | null>(null);
   const total = slices.reduce((s, x) => s + x.value, 0);
   if (total <= 0) return null;
@@ -92,7 +93,7 @@ export function DonutChart({ slices, format }: { slices: Slice[]; format: (v: nu
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   wrap: { gap: spacing.lg },
   chart: { alignSelf: "center", width: SIZE, height: SIZE },
   center: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", paddingHorizontal: STROKE + 8 },
@@ -104,4 +105,4 @@ const styles = StyleSheet.create({
   label: { flex: 1, fontSize: 14, color: colors.text },
   pct: { width: 40, textAlign: "right", fontSize: 13, color: colors.textMuted },
   value: { minWidth: 92, textAlign: "right", fontSize: 14, fontWeight: "600", color: colors.text },
-});
+}));

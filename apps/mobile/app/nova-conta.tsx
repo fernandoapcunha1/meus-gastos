@@ -4,11 +4,13 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { useCreateAccount } from "../src/api/hooks";
 import { Chip } from "../src/components/ui";
 import { parseMoney } from "../src/format";
-import { colors, radius, spacing } from "../src/theme";
+import { makeStyles, radius, spacing, useColors } from "../src/theme";
 
 const SUGGESTIONS = ["Carteira", "Conta corrente", "Poupanca", "Cartao de credito", "Vale refeicao"];
 
 export default function NovaConta() {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const create = useCreateAccount();
   const [name, setName] = useState("");
@@ -73,7 +75,7 @@ export default function NovaConta() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 2 },
   label: { fontSize: 13, fontWeight: "700", color: colors.textMuted, marginTop: spacing.xl, marginBottom: spacing.sm },
   row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
@@ -88,6 +90,6 @@ const styles = StyleSheet.create({
   currency: { fontSize: 22, fontWeight: "600", color: colors.textMuted, marginRight: spacing.sm },
   amountInput: { flex: 1, fontSize: 30, fontWeight: "700", color: colors.text, paddingVertical: spacing.md },
   hint: { fontSize: 12, color: colors.textSubtle, marginTop: spacing.sm },
-  save: { marginTop: spacing.xl * 1.5, paddingVertical: 16, borderRadius: radius.md, alignItems: "center", backgroundColor: colors.primary },
+  save: { marginTop: spacing.xl * 1.5, paddingVertical: 16, borderRadius: radius.md, alignItems: "center", backgroundColor: colors.primarySolid },
   saveText: { color: "#fff", fontSize: 17, fontWeight: "700" },
-});
+}));

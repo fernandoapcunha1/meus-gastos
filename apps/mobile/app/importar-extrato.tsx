@@ -12,11 +12,14 @@ import { useData } from "../src/data/store";
 import { fullDate } from "../src/format";
 import { useMoney } from "../src/privacy";
 import { accountColor, accountLabel, groupLabel } from "../src/present";
-import { colors, font, radius, spacing } from "../src/theme";
+import { makeStyles, radius, spacing, useColors, useFont } from "../src/theme";
 
 type Picked = { name: string; parsed: ParsedStatement };
 
 export default function ImportarExtrato() {
+  const colors = useColors();
+  const styles = useStyles();
+  const font = useFont();
   const router = useRouter();
   const money = useMoney();
   const qc = useQueryClient();
@@ -161,16 +164,16 @@ export default function ImportarExtrato() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 2 },
   text: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
   label: { fontSize: 13, fontWeight: "700", color: colors.textMuted, marginTop: spacing.xl, marginBottom: spacing.sm },
   hint: { fontSize: 12, color: colors.textSubtle, marginTop: spacing.sm },
   row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  button: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 14, alignItems: "center", marginTop: spacing.lg },
+  button: { backgroundColor: colors.primarySolid, borderRadius: radius.md, paddingVertical: 14, alignItems: "center", marginTop: spacing.lg },
   buttonOutline: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: colors.primary },
   buttonText: { color: "#fff", fontSize: 16, fontWeight: "700" },
   switchRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   line: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.md },
   amount: { fontSize: 14, fontWeight: "700" },
-});
+}));

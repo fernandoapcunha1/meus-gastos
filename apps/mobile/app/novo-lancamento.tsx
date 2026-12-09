@@ -8,7 +8,7 @@ import { Chip } from "../src/components/ui";
 import { useData } from "../src/data/store";
 import { parseMoney, shortDate } from "../src/format";
 import { accountColor, accountLabel, groupLabel, VALE_IDS } from "../src/present";
-import { colors, radius, spacing } from "../src/theme";
+import { makeStyles, radius, spacing, useColors } from "../src/theme";
 
 type Kind = "credit" | "expense";
 
@@ -50,6 +50,8 @@ const STARTERS: Record<string, Record<Kind, string[]>> = {
 };
 
 export default function NovoLancamento() {
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
   const { svc } = useData();
   const create = useCreateManual();
@@ -95,7 +97,7 @@ export default function NovoLancamento() {
     return (
       <View style={styles.content}>
         <Text style={styles.emptyText}>Para lancar, crie primeiro uma conta (ex.: Carteira).</Text>
-        <Pressable onPress={() => router.replace("/nova-conta")} style={[styles.save, { backgroundColor: colors.primary }]}>
+        <Pressable onPress={() => router.replace("/nova-conta")} style={[styles.save, { backgroundColor: colors.primarySolid }]}>
           <Text style={styles.saveText}>Criar conta</Text>
         </Pressable>
       </View>
@@ -228,7 +230,7 @@ export default function NovoLancamento() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors, font) => ({
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 2 },
   segment: { flexDirection: "row", backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: 4 },
   segmentItem: { flex: 1, paddingVertical: 10, borderRadius: radius.sm, alignItems: "center" },
@@ -249,4 +251,4 @@ const styles = StyleSheet.create({
   save: { marginTop: spacing.xl * 1.5, paddingVertical: 16, borderRadius: radius.md, alignItems: "center" },
   saveText: { color: "#fff", fontSize: 17, fontWeight: "700" },
   emptyText: { fontSize: 15, color: colors.textMuted, textAlign: "center", marginTop: spacing.xl },
-});
+}));
