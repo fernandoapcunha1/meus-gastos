@@ -34,12 +34,6 @@ export function useSummary(month = currentMonth()) {
   return useQuery({ queryKey: ["summary", month], queryFn: async () => svc.summary(month) });
 }
 
-/** Relatorio de `from` a `to` (yyyy-mm-dd): aba Relatorios. */
-export function useReport(from: string, to: string) {
-  const { svc } = useData();
-  return useQuery({ queryKey: ["report", from, to], queryFn: async () => svc.report(from, to) });
-}
-
 /** Gasto do grupo nos 6 meses ate `month`. */
 export function useGroupHistory(group: GroupKey, month: string) {
   const { svc } = useData();

@@ -6,7 +6,7 @@
  * - largura medida com onLayout e desenho em pixels: com "100%" o Android mede errado.
  * Com os valores ocultos (olho), os eixos tambem somem.
  */
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Pressable, Text, View, type LayoutChangeEvent } from "react-native";
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { compact, monthKeyLabel, monthShort, percent } from "../format";
@@ -212,97 +212,6 @@ export function Donut({ slices, size = 180, centerLabel = "Total", onSelect }: {
   );
 }
 
-/* --------------------------- Calendario de gastos ---------------------------- */
-
-const WEEK = ["D", "S", "T", "Q", "Q", "S", "S"];
-
-/**
- * Mapa de calor do mes: quanto mais forte, mais gastou no dia (uma cor so, do claro ao escuro).
- * Tocar no dia mostra o valor.
- */
-export function SpendCalendar({ month, daily, today }: { month: string; daily: Record<string, number>; today: string }) {
-  const c = useColors();
-  const s = useStyles();
-  const money = useMoney();
-  const [sel, setSel] = useState<string | null>(null);
-  const { width, onLayout } = useWidth();
-  const [y, m] = month.split("-").map(Number);
-  const first = new Date(y, m - 1, 1).getDay();
-  const days = new Date(y, m, 0).getDate();
-  const max = Math.max(...Object.values(daily), 0);
-  const gap = 5;
-  const cell = Math.floor((width - gap * 6) / 7);
-  // 5 degraus do mesmo tom (do claro ao escuro).
-  const steps = [0.18, 0.36, 0.55, 0.75, 1];
-  const level = (v: number) => (v <= 0 || max <= 0 ? -1 : Math.min(4, Math.floor((v / max) * 5 - 1e-9)));
-
-  const cells = useMemo(() => {
-    const out: (string | null)[] = Array.from({ length: first }, () => null);
-    for (let d = 1; d <= days; d++) out.push(`${month}-${String(d).padStart(2, "0")}`);
-    return out;
-  }, [first, days, month]);
-
-  const shown = sel ?? (today.startsWith(month) ? today : null);
-  return (
-    <View>
-      <View style={s.tooltipRow}>
-        <Text style={s.tooltipTitle}>{shown ? `Dia ${Number(shown.slice(8))}` : "Toque num dia"}</Text>
-        {shown ? <Text style={s.tooltipValue}>{money(daily[shown] ?? 0)}</Text> : null}
-      </View>
-      <View onLayout={onLayout} style={{ gap }}>
-        <View style={{ flexDirection: "row", gap }}>
-          {WEEK.map((w, i) => (
-            <Text key={i} style={[s.calWeek, { width: cell }]}>{w}</Text>
-          ))}
-        </View>
-        {Array.from({ length: Math.ceil(cells.length / 7) }, (_, row) => (
-          <View key={row} style={{ flexDirection: "row", gap }}>
-            {cells.slice(row * 7, row * 7 + 7).map((d, i) => {
-              if (!d) return <View key={`e${i}`} style={{ width: cell, height: cell }} />;
-              const lv = level(daily[d] ?? 0);
-              const future = d > today;
-              const isSel = d === shown;
-              return (
-                <Pressable
-                  key={d}
-                  onPress={() => setSel(d)}
-                  style={{
-                    width: cell, height: cell, borderRadius: 8, alignItems: "center", justifyContent: "center",
-                    backgroundColor: lv < 0 ? c.surfaceMuted : c.chartExpense,
-                    opacity: lv < 0 ? (future ? 0.4 : 1) : steps[lv],
-                    borderWidth: isSel ? 2 : 0, borderColor: c.text,
-                  }}
-                >
-                  <Text style={[s.calDay, { color: lv >= 3 ? "#fff" : c.textMuted }]}>{Number(d.slice(8))}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
-      </View>
-      <View style={[s.legend, { alignItems: "center" }]}>
-        <Text style={s.legendText}>menos</Text>
-        {steps.map((o) => (
-          <View key={o} style={[s.swatch, { backgroundColor: c.chartExpense, opacity: o }]} />
-        ))}
-        <Text style={s.legendText}>mais</Text>
-      </View>
-    </View>
-  );
-}
-
-/* ---------------------------- Barras horizontais ----------------------------- */
-
-/** Ranking (ex.: gasto por categoria) com barra proporcional ao maior. */
-export function HBar({ value, max, color }: { value: number; max: number; color: string }) {
-  const c = useColors();
-  return (
-    <View style={{ height: 8, borderRadius: 4, backgroundColor: c.surfaceMuted, overflow: "hidden" }}>
-      <View style={{ width: `${max > 0 ? Math.max(2, (value / max) * 100) : 0}%`, height: 8, borderRadius: 4, backgroundColor: color }} />
-    </View>
-  );
-}
-
 /** Barras verticais de uma serie (historico de uma categoria). Tocar mostra o valor. */
 export function SimpleBars({ data, color, height = 140 }: { data: { label: string; value: number }[]; color: string; height?: number }) {
   const c = useColors();
@@ -357,6 +266,4 @@ const useStyles = makeStyles((c) => ({
   donutRowLabel: { flex: 1, fontSize: 14, color: c.text },
   donutPct: { width: 40, textAlign: "right", fontSize: 13, color: c.textMuted },
   donutRowValue: { minWidth: 96, textAlign: "right", fontSize: 14, fontWeight: "700", color: c.text },
-  calWeek: { textAlign: "center", fontSize: 11, fontWeight: "700", color: c.textSubtle },
-  calDay: { fontSize: 12, fontWeight: "700" },
 }));

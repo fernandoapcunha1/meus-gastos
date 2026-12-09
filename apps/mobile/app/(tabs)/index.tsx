@@ -205,7 +205,11 @@ export default function Inicio() {
           <SectionHeader title="Para onde foi o dinheiro" />
           <Card>
             {topGroups.map((g, i) => (
-              <View key={g.group} style={[styles.catRow, i > 0 && { marginTop: spacing.md }]}>
+              <Pressable
+                key={g.group}
+                onPress={() => router.push(`/categoria/${g.group}?month=${month}`)}
+                style={({ pressed }) => [styles.catRow, i > 0 && { marginTop: spacing.md }, pressed && { opacity: 0.6 }]}
+              >
                 <IconBubble name={groupIcon(g.group)} color={groupColor(g.group)} size={34} />
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={styles.catTop}>
@@ -216,7 +220,7 @@ export default function Inicio() {
                     <View style={[styles.barFill, { width: `${(g.total / maxGroup) * 100}%`, backgroundColor: readableOn(groupColor(g.group), colors) }]} />
                   </View>
                 </View>
-              </View>
+              </Pressable>
             ))}
           </Card>
         </>

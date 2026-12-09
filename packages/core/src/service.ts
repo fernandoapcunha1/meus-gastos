@@ -1,5 +1,5 @@
 import type {
-  Account, CardSummary, GroupKey, Investment, ItemStatus, MonthSummary, PeriodReport, NewManualAccount, NewManualTransaction,
+  Account, CardSummary, GroupKey, Investment, ItemStatus, MonthSummary, NewManualAccount, NewManualTransaction,
   RecurringExpense, SavingsMonth, SyncResult, Transaction, TransactionPatch,
 } from "@meus-gastos/shared";
 import { autoGroup, isGroupKey, normalizeDescription } from "@meus-gastos/shared";
@@ -44,11 +44,6 @@ export class MeusGastos {
   summary(month: string): MonthSummary {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new ManualEntryError("Mes invalido.", 400);
     return this.repo.monthSummary(month);
-  }
-
-  /** Relatorio de `from` a `to` (yyyy-mm-dd). */
-  report(from: string, to: string): PeriodReport {
-    return this.repo.periodReport(from, to);
   }
 
   /** Gastos de um grupo no periodo (detalhe da categoria). */

@@ -6,11 +6,16 @@ import { testPluggy, useSync } from "../src/api/hooks";
 import { normalize, useSettings } from "../src/api/settings";
 import { Card, Segmented } from "../src/components/ui";
 import { backupDate, getPassphrase, listBackups, MIN_PASSPHRASE, setPassphrase, shareLatestBackup } from "../src/data/backup";
-import { removeDemoData, seedDemoData } from "../src/data/demo";
 import { useData } from "../src/data/store";
 import { useLock } from "../src/security/lock";
 import { makeStyles, radius, spacing, useColors, useFont, useTheme, type ThemePref } from "../src/theme";
 import { askToRestart, fetchUpdate, versionLabel } from "../src/updates";
+
+/**
+ * Dados de exemplo, so em desenvolvimento. Com `__DEV__` falso (APK e atualizacoes), o Metro
+ * remove este require antes de montar o pacote: demo.ts nem entra no app publicado.
+ */
+const demo: typeof import("../src/data/demo") | null = __DEV__ ? require("../src/data/demo") : null;
 
 function when(iso?: string | Date): string {
   if (!iso) return "nunca";
@@ -27,13 +32,15 @@ export default function Config() {
   const { svc, lastSyncAt, lastSyncError, backupNow, withoutBank, setWithoutBank } = useData();
   const queryClient = useQueryClient();
   const loadDemo = () => {
-    const { transactions } = seedDemoData(svc.repo);
+    if (!demo) return;
+    const { transactions } = demo.seedDemoData(svc.repo);
     if (!settings) setWithoutBank(true);
     void queryClient.invalidateQueries();
     Alert.alert("Dados de exemplo", `${transactions} lancamentos de exemplo carregados.`);
   };
   const clearDemo = () => {
-    removeDemoData(svc.repo);
+    if (!demo) return;
+    demo.removeDemoData(svc.repo);
     void queryClient.invalidateQueries();
     Alert.alert("Dados de exemplo", "Dados de exemplo apagados.");
   };

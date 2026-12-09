@@ -45,66 +45,38 @@ const base = [
   tx("nov-salario", "brad", 5000, "SALARIO EMPRESA X", "Salary", "2026-11-05"),
 ];
 
-describe("relatorio do periodo", () => {
+describe("regras de conta (resumo do mes e detalhe da categoria)", () => {
   it("fatura, transferencias entre contas proprias e aplicacoes ficam fora", async () => {
     const { svc } = await setup(base);
-    const r = svc.report("2026-10-01", "2026-10-31");
-    expect(r.income).toBe(5000);
-    // aluguel 1500 + mercado (200 - 50 de estorno) + uber 30
-    expect(r.expenses).toBe(1680);
-    expect(r.days).toBe(31);
-  });
-
-  it("bate com o resumo do mes do Inicio", async () => {
-    const { svc } = await setup(base);
-    const r = svc.report("2026-10-01", "2026-10-31");
     const s = svc.summary("2026-10");
-    expect(r.income).toBe(s.income);
-    expect(r.expenses).toBe(s.expenses);
+    expect(s.income).toBe(5000);
+    // aluguel 1500 + mercado (200 - 50 de estorno) + uber 30
+    expect(s.expenses).toBe(1680);
   });
 
-  it("agrupa por categoria: estorno abate o total mas nao conta como compra", async () => {
+  it("agrupa por categoria: estorno abate o total", async () => {
     const { svc } = await setup(base);
-    const r = svc.report("2026-10-01", "2026-10-31");
-    expect(r.byGroup.map((g) => g.group)).toEqual(["moradia", "mercado", "transporte"]);
-    expect(r.byGroup.find((g) => g.group === "mercado")).toEqual({ group: "mercado", total: 150, count: 1 });
-  });
-
-  it("gasto por dia e maiores gastos", async () => {
-    const { svc } = await setup(base);
-    const r = svc.report("2026-10-01", "2026-10-31");
-    expect(r.daily["2026-10-06"]).toBe(230);
-    // dia so com estorno: nada a mostrar no calendario
-    expect(r.daily["2026-10-07"]).toBeUndefined();
-    expect(r.daily["2026-10-10"]).toBeUndefined();
-    expect(r.top.map((t) => t.id)).toEqual(["aluguel", "mercado", "uber"]);
-  });
-
-  it("mes a mes inclui meses sem lancamento", async () => {
-    const { svc } = await setup(base);
-    const r = svc.report("2026-09-01", "2026-11-30");
-    expect(r.months).toEqual([
-      { month: "2026-09", income: 0, expenses: 0 },
-      { month: "2026-10", income: 5000, expenses: 1680 },
-      { month: "2026-11", income: 5000, expenses: 80 },
+    expect(svc.summary("2026-10").byGroup).toEqual([
+      { group: "moradia", total: 1500 },
+      { group: "mercado", total: 150 },
+      { group: "transporte", total: 30 },
     ]);
   });
 
   it("o que o usuario marca como interno sai dos totais", async () => {
     const { svc } = await setup(base);
     svc.patchTransaction("uber", { internal: true });
-    const r = svc.report("2026-10-01", "2026-10-31");
-    expect(r.expenses).toBe(1650);
-    expect(r.byGroup.some((g) => g.group === "transporte")).toBe(false);
+    const s = svc.summary("2026-10");
+    expect(s.expenses).toBe(1650);
+    expect(s.byGroup.some((g) => g.group === "transporte")).toBe(false);
   });
 
-  it("periodo vazio", async () => {
+  it("mes sem lancamento", async () => {
     const { svc } = await setup(base);
-    const r = svc.report("2025-01-01", "2025-01-31");
-    expect(r).toMatchObject({ income: 0, expenses: 0, byGroup: [], top: [], daily: {} });
+    expect(svc.summary("2025-01")).toMatchObject({ income: 0, expenses: 0, byGroup: [] });
   });
 
-  it("detalhe da categoria: historico de 6 meses e gastos do mes", async () => {
+  it("detalhe da categoria: historico de meses e gastos do mes", async () => {
     const { svc } = await setup(base);
     expect(svc.groupHistory("mercado", "2026-11", 3)).toEqual([
       { month: "2026-09", total: 0 },

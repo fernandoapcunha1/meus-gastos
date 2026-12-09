@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAccounts, useRecurring, useSavings, useRefresh } from "../../src/api/hooks";
+import { MonthBars } from "../../src/components/charts";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, SectionHeader, TransactionRow } from "../../src/components/ui";
@@ -134,6 +135,19 @@ export default function Metas() {
           no mes. O historico comeca no primeiro mes com dados de todas as contas.
         </Text>
       </Card>
+
+      {months.length > 1 ? (
+        <>
+          <SectionHeader title="Entradas e gastos" />
+          <Card>
+            <MonthBars data={months.map((m) => ({ month: m.month, income: m.income, expenses: m.expenses }))} />
+            <Text style={styles.footnote}>
+              Toque num mes para ver os valores. Transferencias entre suas contas, pagamento de fatura e
+              aplicacoes ficam de fora.
+            </Text>
+          </Card>
+        </>
+      ) : null}
 
       <SectionHeader title="Gastos recorrentes" />
       {recurring.data.length === 0 ? (
