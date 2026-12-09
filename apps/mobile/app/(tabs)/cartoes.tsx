@@ -8,7 +8,7 @@ import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, SectionHeader, TransactionRow } from "../../src/components/ui";
 import { dayLabel, fullDate, monthKeyLabel } from "../../src/format";
 import { useMoney, usePrivacy } from "../../src/privacy";
-import { accountColor, accountLabel, groupIcon } from "../../src/present";
+import { accountColor, accountLabel, groupColor, groupIcon } from "../../src/present";
 import { makeStyles, radius, spacing } from "../../src/theme";
 
 const DAYS = 45;
@@ -123,7 +123,7 @@ export default function Cartoes() {
                 {i > 0 ? <Divider /> : null}
                 <TransactionRow
                   icon={groupIcon(t.group)}
-                  iconColor={color}
+                  iconColor={groupColor(t.group)}
                   title={t.description}
                   subtitle={dayLabel(t.date)}
                   amount={t.amount}
@@ -234,7 +234,7 @@ export default function Cartoes() {
               {i > 0 ? <Divider /> : null}
               <TransactionRow
                 icon={groupIcon(t.group)}
-                iconColor={color}
+                iconColor={groupColor(t.group)}
                 title={t.description}
                 subtitle={[dayLabel(t.date), t.originalCurrency ? `${t.originalCurrency} ${(hidden ? "••••" : Math.abs(t.originalAmount ?? 0).toFixed(2))}` : null].filter(Boolean).join(" · ")}
                 amount={t.amount}

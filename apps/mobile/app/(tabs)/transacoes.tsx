@@ -7,7 +7,7 @@ import { ErrorState, Loading } from "../../src/components/states";
 import { Chip, Divider, TransactionRow, type IconName } from "../../src/components/ui";
 import { dayLabel } from "../../src/format";
 import { useMoney, usePrivacy } from "../../src/privacy";
-import { accountColor, accountLabel, groupIcon, groupLabel } from "../../src/present";
+import { accountColor, accountLabel, groupColor, groupIcon, groupLabel } from "../../src/present";
 import { makeStyles, radius, spacing, useColors, useFont } from "../../src/theme";
 
 /** "todas", "cartoes", "manuais" ou "inst:<instituicao>" (um filtro por banco conectado). */
@@ -65,7 +65,7 @@ export default function Transacoes() {
         subtitle: [accountLabel(acc), t.internal ? "Interno" : groupLabel(t.group), ...extras].filter(Boolean).join(" · "),
         amount: t.amount,
         icon: groupIcon(t.group),
-        color: accountColor(acc),
+        color: groupColor(t.group),
         badge: t.status === "PENDING" && !t.internal ? "pendente" : undefined,
         filters: tags,
         internal: t.internal,

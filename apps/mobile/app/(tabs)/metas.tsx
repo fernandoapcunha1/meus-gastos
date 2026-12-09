@@ -7,7 +7,7 @@ import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, SectionHeader, TransactionRow } from "../../src/components/ui";
 import { dayLabel, monthKeyLabel } from "../../src/format";
 import { useMoney } from "../../src/privacy";
-import { accountColor, accountLabel, groupIcon, groupLabel } from "../../src/present";
+import { accountColor, accountLabel, groupColor, groupIcon, groupLabel } from "../../src/present";
 import { makeStyles, radius, spacing, useColors, useFont } from "../../src/theme";
 
 const SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -149,7 +149,7 @@ export default function Metas() {
                   {i > 0 ? <Divider /> : null}
                   <TransactionRow
                     icon={groupIcon(r.group)}
-                    iconColor={accountColor(acc)}
+                    iconColor={groupColor(r.group)}
                     title={r.description}
                     subtitle={`${groupLabel(r.group)} · ${accountLabel(acc)} · ${r.months} meses · ultimo ${dayLabel(r.lastDate)}`}
                     amount={-r.average}

@@ -40,7 +40,7 @@ export function IconBubble({ name, color: base, size = 40 }: { name: IconName; c
   const styles = useStyles();
   const color = readableOn(base, useColors());
   return (
-    <View style={[styles.bubble, { width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}1f` }]}>
+    <View style={[styles.bubble, { width: size, height: size, borderRadius: size / 2.6, backgroundColor: `${color}22` }]}>
       <Ionicons name={name} size={size * 0.5} color={color} />
     </View>
   );

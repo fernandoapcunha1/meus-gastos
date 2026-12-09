@@ -9,8 +9,8 @@ import { DonutChart, toSlices } from "../../src/components/DonutChart";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow } from "../../src/components/ui";
 import { dayLabel, fullDate, monthKeyLabel, rateLabel } from "../../src/format";
 import { useMoney } from "../../src/privacy";
-import { accountColor, accountLabel, groupIcon, groupLabel, institutionColor } from "../../src/present";
-import { makeStyles, radius, spacing, useColors, useFont } from "../../src/theme";
+import { accountColor, accountLabel, groupColor, groupIcon, groupLabel, institutionColor } from "../../src/present";
+import { makeStyles, radius, readableOn, spacing, useColors, useFont } from "../../src/theme";
 
 export default function Inicio() {
   const colors = useColors();
@@ -206,14 +206,14 @@ export default function Inicio() {
           <Card>
             {topGroups.map((g, i) => (
               <View key={g.group} style={[styles.catRow, i > 0 && { marginTop: spacing.md }]}>
-                <IconBubble name={groupIcon(g.group)} color={colors.accent} size={34} />
+                <IconBubble name={groupIcon(g.group)} color={groupColor(g.group)} size={34} />
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={styles.catTop}>
                     <Text style={font.body}>{groupLabel(g.group)}</Text>
                     <Text style={styles.catValue}>{money(g.total)}</Text>
                   </View>
                   <View style={styles.barTrack}>
-                    <View style={[styles.barFill, { width: `${(g.total / maxGroup) * 100}%` }]} />
+                    <View style={[styles.barFill, { width: `${(g.total / maxGroup) * 100}%`, backgroundColor: readableOn(groupColor(g.group), colors) }]} />
                   </View>
                 </View>
               </View>
@@ -228,7 +228,7 @@ export default function Inicio() {
           <Card>
             <DonutChart
               format={money}
-              slices={toSlices(s.byGroup.map((g) => ({ key: g.group, label: groupLabel(g.group), value: g.total })))}
+              slices={toSlices(s.byGroup.map((g) => ({ key: g.group, label: groupLabel(g.group), value: g.total, color: groupColor(g.group) })))}
             />
           </Card>
         </>
@@ -252,7 +252,7 @@ export default function Inicio() {
               {i > 0 ? <Divider /> : null}
               <TransactionRow
                 icon={groupIcon(t.group)}
-                iconColor={accountColor(acc)}
+                iconColor={groupColor(t.group)}
                 title={t.description}
                 subtitle={`${accountLabel(acc)} · ${dayLabel(t.date)}`}
                 onPress={() => router.push(`/transacao/${encodeURIComponent(t.id)}`)}

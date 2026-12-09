@@ -277,21 +277,21 @@ export type CardSummary = {
 /* ---------------- Grupos de categoria (proprios do app) ---------------- */
 
 export const GROUPS = {
-  moradia: { label: "Moradia", icon: "home-outline" },
-  mercado: { label: "Mercado", icon: "cart-outline" },
-  alimentacao: { label: "Alimentacao fora", icon: "restaurant-outline" },
-  transporte: { label: "Transporte", icon: "car-outline" },
-  saude: { label: "Saude", icon: "medkit-outline" },
-  lazer: { label: "Lazer", icon: "happy-outline" },
-  assinaturas: { label: "Assinaturas", icon: "repeat-outline" },
-  compras: { label: "Compras", icon: "bag-handle-outline" },
-  pet: { label: "Pet", icon: "paw-outline" },
-  educacao: { label: "Educacao", icon: "school-outline" },
-  servicos: { label: "Servicos e taxas", icon: "construct-outline" },
-  transferencias: { label: "Transferencias", icon: "swap-horizontal-outline" },
-  renda: { label: "Renda", icon: "cash-outline" },
-  investimentos: { label: "Investimentos", icon: "trending-up-outline" },
-  outros: { label: "Outros", icon: "pricetag-outline" },
+  moradia: { label: "Moradia", icon: "home", color: "#5b6ee1" },
+  mercado: { label: "Mercado", icon: "cart", color: "#22a06b" },
+  alimentacao: { label: "Alimentação fora", icon: "restaurant", color: "#f47230" },
+  transporte: { label: "Transporte", icon: "car", color: "#2d8fd5" },
+  saude: { label: "Saúde", icon: "medkit", color: "#e5484d" },
+  lazer: { label: "Lazer", icon: "happy", color: "#12a594" },
+  assinaturas: { label: "Assinaturas", icon: "repeat", color: "#8e4ec6" },
+  compras: { label: "Compras", icon: "bag-handle", color: "#d6409f" },
+  pet: { label: "Pet", icon: "paw", color: "#a18072" },
+  educacao: { label: "Educação", icon: "school", color: "#3e63dd" },
+  servicos: { label: "Serviços e taxas", icon: "construct", color: "#f2a600" },
+  transferencias: { label: "Transferências", icon: "swap-horizontal", color: "#6f6e77" },
+  renda: { label: "Renda", icon: "cash", color: "#22a06b" },
+  investimentos: { label: "Investimentos", icon: "trending-up", color: "#0090ff" },
+  outros: { label: "Outros", icon: "pricetag", color: "#8b8d98" },
 } as const;
 
 export type GroupKey = keyof typeof GROUPS;

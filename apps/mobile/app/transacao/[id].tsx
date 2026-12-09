@@ -6,8 +6,8 @@ import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, IconBubble, Money } from "../../src/components/ui";
 import { fullDate } from "../../src/format";
 import { useMoney, usePrivacy } from "../../src/privacy";
-import { accountColor, accountLabel, groupIcon, groupLabel } from "../../src/present";
-import { makeStyles, radius, spacing, useColors, useFont } from "../../src/theme";
+import { accountColor, accountLabel, groupColor, groupIcon, groupLabel } from "../../src/present";
+import { makeStyles, radius, readableOn, spacing, useColors, useFont } from "../../src/theme";
 
 const GROUP_KEYS = Object.keys(GROUPS) as GroupKey[];
 
@@ -72,7 +72,7 @@ export default function TransacaoDetalhe() {
       <Stack.Screen options={{ title: "Transacao" }} />
       <ScrollView contentContainerStyle={styles.content}>
         <Card style={styles.header}>
-          <IconBubble name={groupIcon(t.group)} color={t.internal ? colors.textSubtle : accountColor(acc)} size={52} />
+          <IconBubble name={groupIcon(t.group)} color={t.internal ? colors.textSubtle : groupColor(t.group)} size={52} />
           <Text style={styles.title}>{t.description}</Text>
           {t.internal ? (
             <Text style={styles.internalAmount}>{money(t.amount, { signed: true })}</Text>
@@ -112,10 +112,10 @@ export default function TransacaoDetalhe() {
               <Pressable
                 key={g}
                 onPress={() => chooseGroup(g)}
-                style={[styles.groupItem, active && { borderColor: colors.primary, backgroundColor: colors.primarySoft }]}
+                style={[styles.groupItem, active && { borderColor: readableOn(groupColor(g), colors), backgroundColor: `${groupColor(g)}22` }]}
               >
-                <IconBubble name={groupIcon(g)} color={active ? colors.primary : colors.textMuted} size={34} />
-                <Text style={[styles.groupText, active && { color: colors.primary }]} numberOfLines={2}>
+                <IconBubble name={groupIcon(g)} color={groupColor(g)} size={34} />
+                <Text style={[styles.groupText, active && { color: colors.text, fontWeight: "700" }]} numberOfLines={2}>
                   {groupLabel(g)}
                 </Text>
               </Pressable>

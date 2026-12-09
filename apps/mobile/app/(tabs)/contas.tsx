@@ -11,7 +11,7 @@ import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow, type IconName } from "../../src/components/ui";
 import { dayLabel, parseMoney } from "../../src/format";
 import { useMoney } from "../../src/privacy";
-import { accountColor, accountLabel, groupIcon, VALE_IDS } from "../../src/present";
+import { accountColor, accountLabel, groupColor, groupIcon, VALE_IDS } from "../../src/present";
 import { makeStyles, radius, spacing, useColors, useFont } from "../../src/theme";
 
 const ICONS: Record<string, IconName> = {
@@ -173,8 +173,8 @@ export default function Contas() {
               <View key={t.id}>
                 {i > 0 ? <Divider /> : null}
                 <TransactionRow
-                  icon={t.amount > 0 && !t.internal ? "arrow-down-circle-outline" : groupIcon(t.group)}
-                  iconColor={accountColor(acc)}
+                  icon={t.amount > 0 && !t.internal ? "arrow-down-circle" : groupIcon(t.group)}
+                  iconColor={groupColor(t.group)}
                   title={t.description}
                   subtitle={`${accountLabel(acc)} · ${dayLabel(t.date)}`}
                   amount={t.amount}

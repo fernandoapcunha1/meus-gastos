@@ -49,6 +49,11 @@ export function groupIcon(group: GroupKey): IconName {
   return GROUPS[group].icon as IconName;
 }
 
+/** Cor fixa do grupo: "Mercado" e verde em qualquer lista ou grafico. */
+export function groupColor(group: GroupKey): string {
+  return GROUPS[group].color;
+}
+
 export function groupLabel(group: GroupKey): string {
   return GROUPS[group].label;
 }

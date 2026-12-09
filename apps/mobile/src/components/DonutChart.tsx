@@ -5,21 +5,18 @@ import { makeStyles, spacing } from "../theme";
 
 export type Slice = { key: string; label: string; value: number; color: string };
 
-/**
- * Paleta categorica validada (daltonismo e brilho); a ordem e fixa e nunca e ciclada.
- * A partir da 6a fatia o resto vira "Outros" em cinza.
- */
-export const SLICE_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#6a4ce2"];
 const OTHER_COLOR = "#9aa7ab";
 
-/** Ate 5 maiores fatias + "Outros". */
-export function toSlices(items: { key: string; label: string; value: number }[]): Slice[] {
-  const sorted = [...items].filter((i) => i.value > 0).sort((a, b) => b.value - a.value);
-  const top = sorted.length > 6 ? sorted.slice(0, 5) : sorted.slice(0, 6);
-  const slices = top.map((s, i) => ({ ...s, color: SLICE_COLORS[i] ?? OTHER_COLOR }));
-  const rest = sorted.slice(top.length).reduce((s, i) => s + i.value, 0);
-  if (rest > 0) slices.push({ key: "outros", label: "Outros", value: rest, color: OTHER_COLOR });
-  return slices;
+/**
+ * As 5 maiores fatias + "Outras" (em cinza). Cada fatia vem com a cor da propria categoria,
+ * nunca pela posicao: "Mercado" e sempre verde em qualquer grafico.
+ */
+export function toSlices(items: Slice[], max = 5): Slice[] {
+  const sorted = items.filter((i) => i.value > 0).sort((a, b) => b.value - a.value);
+  if (sorted.length <= max + 1) return sorted;
+  const top = sorted.slice(0, max);
+  const rest = sorted.slice(max).reduce((sum, i) => sum + i.value, 0);
+  return [...top, { key: "__outras", label: "Outras", value: rest, color: OTHER_COLOR }];
 }
 
 const SIZE = 168;
