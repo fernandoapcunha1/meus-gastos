@@ -1,0 +1,56 @@
+/**
+ * Migrations do banco, em ordem. Nunca edite uma que ja rodou: adicione uma nova no fim.
+ *
+ * Valores monetarios em centavos (INTEGER) para evitar erro de arredondamento.
+ * Convencao de sinal em transactions.amount_cents: negativo = dinheiro saindo
+ * (gasto/debito), positivo = entrando (receita, estorno, pagamento de fatura no cartao).
+ */
+export const migrations: string[] = [
+  /* 1 */ `
+  CREATE TABLE items (
+    id              TEXT PRIMARY KEY,
+    connector       TEXT NOT NULL,
+    status          TEXT NOT NULL,
+    last_updated_at TEXT,
+    synced_at       TEXT NOT NULL
+  );
+
+  CREATE TABLE accounts (
+    id            TEXT PRIMARY KEY,
+    item_id       TEXT NOT NULL REFERENCES items(id),
+    kind          TEXT NOT NULL CHECK (kind IN ('BANK', 'CREDIT')),
+    subtype       TEXT,
+    name          TEXT NOT NULL,
+    balance_cents INTEGER NOT NULL,
+    currency      TEXT NOT NULL,
+    synced_at     TEXT NOT NULL
+  );
+
+  CREATE TABLE transactions (
+    id                    TEXT PRIMARY KEY,
+    account_id            TEXT NOT NULL REFERENCES accounts(id),
+    date                  TEXT NOT NULL,
+    description           TEXT NOT NULL,
+    amount_cents          INTEGER NOT NULL,
+    currency              TEXT NOT NULL,
+    original_amount_cents INTEGER,
+    original_currency     TEXT,
+    status                TEXT NOT NULL,
+    type                  TEXT,
+    category              TEXT,
+    bill_id               TEXT,
+    installment_number    INTEGER,
+    total_installments    INTEGER,
+    created_at            TEXT NOT NULL,
+    synced_at             TEXT NOT NULL
+  );
+  CREATE INDEX transactions_account_date ON transactions (account_id, date);
+  CREATE INDEX transactions_date ON transactions (date);
+
+  -- Ultima sincronizacao bem-sucedida de cada conta (base da janela incremental).
+  CREATE TABLE sync_state (
+    account_id     TEXT PRIMARY KEY REFERENCES accounts(id),
+    last_synced_at TEXT NOT NULL
+  );
+  `,
+];

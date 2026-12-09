@@ -22,11 +22,24 @@ export type PluggyTransaction = {
   id: string;
   accountId: string;
   description: string;
+  /**
+   * Na moeda `currencyCode`. Sinal: em conta, negativo = saida;
+   * em cartao, positivo = compra (invertido). Normalizamos no sync.
+   */
   amount: number;
+  /** Valor convertido para a moeda da conta em compras internacionais; mesmo sinal de `amount`. */
+  amountInAccountCurrency?: number | null;
   currencyCode: string;
   date: string;
   category?: string | null;
   type?: "DEBIT" | "CREDIT";
+  status?: "POSTED" | "PENDING";
+  createdAt?: string;
+  creditCardMetadata?: {
+    billId?: string | null;
+    installmentNumber?: number | null;
+    totalInstallments?: number | null;
+  } | null;
 };
 
 export type PluggyPage<T> = {

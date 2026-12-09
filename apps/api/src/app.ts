@@ -1,8 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance } from "fastify";
+import type { SyncResult } from "@meus-gastos/shared";
 import type { Config } from "./config.js";
+import type { Repository } from "./db/repository.js";
 import { PluggyClient, PluggyError } from "./pluggy/client.js";
-import { toAccount, toItemStatus, toTransaction } from "./pluggy/mappers.js";
+import { toItemStatus } from "./pluggy/mappers.js";
+import { syncAll } from "./sync.js";
 
 function tokensMatch(received: string, expected: string): boolean {
   const a = Buffer.from(received);
@@ -10,7 +13,12 @@ function tokensMatch(received: string, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function buildApp(config: Config, pluggy: PluggyClient): FastifyInstance {
+export type AppDeps = {
+  pluggy: PluggyClient;
+  repo: Repository;
+};
+
+export function buildApp(config: Config, { pluggy, repo }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: {
       level: "info",
@@ -48,34 +56,46 @@ export function buildApp(config: Config, pluggy: PluggyClient): FastifyInstance 
     return items.map(toItemStatus);
   });
 
-  app.get("/api/accounts", async () => {
-    const lists = await Promise.all(
-      config.pluggy.itemIds.map((id) => pluggy.listAccounts(id)),
-    );
-    return lists.flat().map(toAccount);
-  });
+  // Contas e transacoes saem do banco local (rapido, sem gastar chamadas a Pluggy).
+  app.get("/api/accounts", async () => repo.listAccounts());
 
-  app.get<{ Querystring: { accountId: string; from?: string; to?: string } }>(
+  app.get<{
+    Querystring: { accountId?: string; from?: string; to?: string; limit?: number };
+  }>(
     "/api/transactions",
     {
       schema: {
         querystring: {
           type: "object",
-          required: ["accountId"],
           properties: {
             accountId: { type: "string", minLength: 1 },
             from: { type: "string", format: "date" },
             to: { type: "string", format: "date" },
+            limit: { type: "integer", minimum: 1, maximum: 5000 },
           },
+          additionalProperties: false,
         },
       },
     },
-    async (request) => {
-      const { accountId, from, to } = request.query;
-      const txs = await pluggy.listTransactions(accountId, { from, to });
-      return txs.map(toTransaction);
-    },
+    async (request) => repo.listTransactions(request.query),
   );
 
+  // Uma sync por vez: chamadas simultaneas recebem o resultado da que ja esta rodando.
+  let running: Promise<SyncResult> | undefined;
+  app.decorate("runSync", () => {
+    running ??= syncAll({ pluggy, repo, itemIds: config.pluggy.itemIds }).finally(() => {
+      running = undefined;
+    });
+    return running;
+  });
+
+  app.post("/api/sync", async () => app.runSync());
+
   return app;
+}
+
+declare module "fastify" {
+  interface FastifyInstance {
+    runSync(): Promise<SyncResult>;
+  }
 }

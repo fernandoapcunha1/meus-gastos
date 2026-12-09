@@ -4,13 +4,13 @@ App privado de financas pessoais: Bradesco e Nubank via Pluggy (Open Finance), A
 
     Celular (app Expo/Android) --rede privada (Tailscale)--> API (Fastify) --> Pluggy
                                                               |
-                                                              +--> banco de dados (fase 2)
+                                                              +--> SQLite (data/meus-gastos.db)
 
 ## Fases
 
 - [x] 0. Fundacao: monorepo, protecao de segredos, CI
 - [x] 1. Pluggy: validado com Bradesco e Nubank (via MeuPluggy), transacoes pelo /v2 com cursor
-- [ ] 2. Banco de dados e sincronizacao incremental (sem duplicar)
+- [x] 2. Banco de dados (SQLite) e sincronizacao incremental (sem duplicar)
 - [ ] 3. Alelo: lancamento manual e importacao de CSV
 - [ ] 4. App: inicio, transacoes, cartoes, orcamento
 - [ ] 5. Categorizacao, recorrencias, transferencias internas
@@ -26,5 +26,6 @@ App privado de financas pessoais: Bradesco e Nubank via Pluggy (Open Finance), A
 
 ## Pendencias para validar com dados reais
 
-- Convencao de sinal de `amount` em conta e em cartao (nao normalizada ainda).
+- ~~Convencao de sinal de `amount`~~: resolvido. A Pluggy manda conta com negativo = saida e
+  cartao invertido (compra positiva); normalizamos no sync para negativo = saida em ambos.
 - Validade do consentimento Open Finance e limites do plano Pluggy.

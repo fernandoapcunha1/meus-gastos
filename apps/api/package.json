@@ -7,7 +7,8 @@
     "start": "tsx --env-file-if-exists=../../.env src/server.ts",
     "pluggy:check": "tsx --env-file-if-exists=../../.env scripts/pluggy-check.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "sync": "tsx --env-file-if-exists=../../.env scripts/sync.ts"
   },
   "dependencies": {
     "@meus-gastos/shared": "0.1.0",
