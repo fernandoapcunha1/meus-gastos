@@ -7,6 +7,7 @@ import type { Repository, TransactionFilter } from "./db/repository";
 import { inTransaction } from "./db/sql";
 import { recurringExpenses, savingsHistory } from "./insights";
 import { createManualTransaction, ManualEntryError } from "./manual";
+import { statementIds, type StatementLine } from "./statement";
 import type { PluggyClient } from "./pluggy/client";
 import { toItemStatus } from "./pluggy/mappers";
 import { syncAll } from "./sync";
@@ -132,6 +133,51 @@ export class MeusGastos {
     if (ruled) return ruled;
     const auto = autoGroup(null, accountId, description);
     return auto === "outros" && kind === "credit" ? "renda" : auto;
+  }
+
+  /**
+   * Importa as linhas de um extrato numa conta manual. Importar o mesmo arquivo de novo
+   * (ou um extrato com periodo repetido) nao duplica: cada linha tem um id estavel.
+   * `invert` troca o sinal de todas (extratos de cartao em que compra vem positiva).
+   */
+  importStatement(
+    accountId: string,
+    lines: StatementLine[],
+    { invert = false } = {},
+  ): { imported: number; duplicates: number } {
+    const account = this.repo.getAccount(accountId);
+    if (!account || account.source !== "manual") throw new ManualEntryError("Escolha uma conta manual.", 400);
+    const ids = statementIds(accountId, lines);
+    const at = new Date().toISOString();
+    let imported = 0;
+    inTransaction(this.repo.db, () => {
+      lines.forEach((l, i) => {
+        const cents = Math.round((invert ? -l.amount : l.amount) * 100);
+        if (cents === 0 || !/^\d{4}-\d{2}-\d{2}$/.test(l.date)) return;
+        const added = this.repo.insertImportedTransaction({
+          id: ids[i],
+          account_id: accountId,
+          date: `${l.date}T12:00:00.000Z`,
+          description: l.description.trim().slice(0, 200) || "Sem descricao",
+          amount_cents: cents,
+          currency: account.currency,
+          original_amount_cents: null,
+          original_currency: null,
+          status: "POSTED",
+          type: cents > 0 ? "CREDIT" : "DEBIT",
+          category: null,
+          bill_id: null,
+          bill_month: null,
+          installment_number: null,
+          total_installments: null,
+          created_at: at,
+          synced_at: at,
+          source: "manual",
+        });
+        if (added) imported++;
+      });
+    });
+    return { imported, duplicates: lines.length - imported };
   }
 
   /** Descricoes ja usadas nos lancamentos manuais (mais usadas primeiro), para autocompletar. */

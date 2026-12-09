@@ -3,6 +3,7 @@ export * from "./db/repository";
 export * from "./insights";
 export * from "./sync";
 export * from "./manual";
+export * from "./statement";
 export * from "./service";
 export * from "./backup-crypto";
 export * from "./pluggy/client";

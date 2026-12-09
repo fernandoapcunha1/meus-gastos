@@ -8,6 +8,7 @@ import { backupDate, getPassphrase, listBackups, MIN_PASSPHRASE, setPassphrase, 
 import { useData } from "../src/data/store";
 import { useLock } from "../src/security/lock";
 import { colors, font, radius, spacing } from "../src/theme";
+import { askToRestart, fetchUpdate, versionLabel } from "../src/updates";
 
 function when(iso?: string | Date): string {
   if (!iso) return "nunca";
@@ -29,6 +30,20 @@ export default function Config() {
   const [newPass, setNewPass] = useState("");
   const [backups, setBackups] = useState(() => listBackups());
   const [backingUp, setBackingUp] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  const checkUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const r = await fetchUpdate();
+      if (r === "downloaded") askToRestart();
+      else Alert.alert(r === "none" ? "Voce ja tem a versao mais nova" : "Atualizacao indisponivel no modo de desenvolvimento");
+    } catch (e) {
+      Alert.alert("Nao consegui verificar", e instanceof Error ? e.message : String(e));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   useEffect(() => {
     if (settings) {
@@ -251,6 +266,14 @@ export default function Config() {
             <Text style={styles.dangerText}>Remover bloqueio</Text>
           </Pressable>
         ) : null}
+      </Card>
+
+      <Text style={styles.label}>Sobre</Text>
+      <Card style={{ gap: spacing.md }}>
+        <Text style={styles.text}>Versao {versionLabel()}</Text>
+        <Pressable style={[styles.buttonOutline, checkingUpdate && { opacity: 0.6 }]} onPress={checkUpdate} disabled={checkingUpdate}>
+          <Text style={styles.buttonOutlineText}>{checkingUpdate ? "Procurando..." : "Procurar atualizacao"}</Text>
+        </Pressable>
       </Card>
 
       {settings ? (

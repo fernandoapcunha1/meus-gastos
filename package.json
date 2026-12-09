@@ -23,7 +23,8 @@
     "token": "node -e \"console.log(require('node:crypto').randomBytes(32).toString('hex'))\"",
     "test": "npm run test --workspace @meus-gastos/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "hooks": "git config core.hooksPath .githooks"
+    "hooks": "git config core.hooksPath .githooks",
+    "update": "npm run update --workspace @meus-gastos/mobile --"
   },
   "overrides": {
     "react": "19.3.0"

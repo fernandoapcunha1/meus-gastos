@@ -75,6 +75,7 @@ Não há servidor. O PC só é usado para desenvolver e para gerar o QR de confi
 | 6. Hospedagem | Oracle (exigiu CNPJ) → Hetzner (pago) → **tudo no celular** | Local-first: custo zero e mais privado |
 | APK | EAS Build, perfil `preview` (APK) | O app abre sem o PC |
 | 7. Modo manual | Usar sem Pluggy, contas criadas pelo usuario, palavras-chave, regra aprendida no lancamento | Mesmo APK para todos; cada um escolhe Pluggy ou manual |
+| 8. Distribuição | EAS Update, importar extrato OFX/CSV, boas-vindas, meses anteriores | Atualização sem reinstalar; extrato substitui a Pluggy para quem não quer conta |
 
 ---
 
@@ -189,6 +190,16 @@ As colunas `user_group` e `user_internal` nunca são tocadas pela sync. A lista 
 - A etapa `buildCMakeRelWithDebInfo` compila o código nativo para 4 arquiteturas e é a mais lenta. Para builds mais rápidos, compile só `arm64-v8a` com o `expo-build-properties`.
 - O APK instalado tem **dados separados** do Expo Go: é preciso importar de novo.
 
+### EAS Update (atualizar sem reinstalar)
+- Mudou só código JS/TS (telas, lógica, textos)? `npm run update -- "o que mudou"` publica no
+  canal `preview`. Os celulares baixam ao abrir e o app pergunta se quer reiniciar.
+- Mudou algo nativo (dependência nova com código nativo, ícone, nome, permissões, `app.json`)?
+  Precisa de APK novo. O `runtimeVersion` usa a política `fingerprint`: o EAS calcula uma
+  "impressão" da parte nativa e só entrega a atualização para APKs compatíveis. Um update
+  publicado depois de mudar algo nativo simplesmente não chega aos APKs antigos (não quebra nada).
+- O primeiro APK com expo-updates é a versão 1.2.0; o 1.1.0 não recebe atualizações.
+- Um alerta do Android mostra no máximo 3 botões: para menus maiores, use um modal.
+
 ---
 
 ## 8. Comandos do dia a dia
@@ -236,5 +247,7 @@ cd apps/mobile; npx.cmd eas-cli@latest build -p android --profile preview   # no
 - ~~Versão para família e amigos~~: feito na etapa 7 (modo manual + docs/INSTALAR.md).
 - Transferência entre contas manuais num passo só (hoje: gasto numa, entrada na outra, e marcar como interna).
 - Mudar a conta ou editar valor de um lançamento manual (hoje: apagar e lançar de novo).
+- Backup automático no Google Drive.
+- Lançamentos fixos (aluguel, salário) que se repetem sozinhos.
 - Atualização do app sem reinstalar (EAS Update).
 - Orçamento por categoria (preterido em favor da meta de economia).

@@ -1,12 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useAccounts, useCards, useInvestments, useSummary, useTransactions, useRefresh } from "../../src/api/hooks";
+import { currentMonth, useAccounts, useCards, useInvestments, useSummary, useTransactions, useRefresh } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
 import { DonutChart, toSlices } from "../../src/components/DonutChart";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow } from "../../src/components/ui";
-import { dayLabel, fullDate, monthLabel, rateLabel } from "../../src/format";
+import { dayLabel, fullDate, monthKeyLabel, rateLabel } from "../../src/format";
 import { useMoney } from "../../src/privacy";
 import { accountColor, accountLabel, groupIcon, groupLabel, institutionColor } from "../../src/present";
 import { colors, font, radius, spacing } from "../../src/theme";
@@ -14,10 +15,14 @@ import { colors, font, radius, spacing } from "../../src/theme";
 export default function Inicio() {
   const money = useMoney();
   const router = useRouter();
-  const summary = useSummary();
+  const thisMonth = currentMonth();
+  const [month, setMonth] = useState(thisMonth);
+  const isCurrent = month === thisMonth;
+  const summary = useSummary(month);
   const accounts = useAccounts();
   const investments = useInvestments();
-  const recent = useTransactions({ limit: 6 });
+  // Mes atual: ultimas transacoes; mes passado: as ultimas daquele mes.
+  const recent = useTransactions(isCurrent ? { limit: 6 } : { from: `${month}-01`, to: monthEnd(month), limit: 6 });
   const cardSummaries = useCards();
 
   const queries = [summary, accounts, investments, recent, cardSummaries];
@@ -62,7 +67,6 @@ export default function Inicio() {
   return (
     <Screen
       title="Minhas Finanças"
-      subtitle={monthLabel(new Date())}
       right={settingsButton}
       refreshing={refreshing}
       onRefresh={refresh}
@@ -85,7 +89,25 @@ export default function Inicio() {
         ) : null}
       </Card>
 
-      <View style={[styles.grid, { marginTop: spacing.md }]}>
+      <View style={styles.monthNav}>
+        <Pressable onPress={() => setMonth(shiftMonth(month, -1))} hitSlop={12} style={styles.monthArrow}>
+          <Ionicons name="chevron-back" size={22} color={colors.primary} />
+        </Pressable>
+        <Pressable onPress={() => setMonth(thisMonth)} disabled={isCurrent}>
+          <Text style={styles.monthText}>{monthKeyLabel(month)}</Text>
+          {!isCurrent ? <Text style={styles.monthHint}>toque para voltar ao mes atual</Text> : null}
+        </Pressable>
+        <Pressable
+          onPress={() => setMonth(shiftMonth(month, 1))}
+          disabled={isCurrent}
+          hitSlop={12}
+          style={[styles.monthArrow, isCurrent && { opacity: 0.25 }]}
+        >
+          <Ionicons name="chevron-forward" size={22} color={colors.primary} />
+        </Pressable>
+      </View>
+
+      <View style={styles.grid}>
         <Card style={styles.gridItem}>
           <Text style={font.caption}>Entradas no mes</Text>
           <Text style={[styles.gridValue, { color: colors.income }]}>{money(s.income)}</Text>
@@ -209,11 +231,15 @@ export default function Inicio() {
         </>
       ) : null}
 
-      <SectionHeader title="Ultimas transacoes" action="Ver todas" onAction={() => router.push("/transacoes")} />
+      <SectionHeader
+        title={isCurrent ? "Ultimas transacoes" : `Ultimas de ${monthKeyLabel(month).toLowerCase()}`}
+        action="Ver todas"
+        onAction={() => router.push("/transacoes")}
+      />
       <Card style={{ paddingVertical: spacing.xs }}>
         {recent.data.length === 0 ? (
           <Text style={[font.caption, { textAlign: "center", padding: spacing.xl }]}>
-            Nenhuma transacao ainda. Toque no + para lancar.
+            {isCurrent ? "Nenhuma transacao ainda. Toque no + para lancar." : "Nenhuma transacao neste mes."}
           </Text>
         ) : null}
         {recent.data.map((t, i) => {
@@ -239,7 +265,27 @@ export default function Inicio() {
   );
 }
 
+/** "2026-12" + 1 -> "2027-01". */
+function shiftMonth(month: string, n: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Ultimo dia do mes: "2026-02" -> "2026-02-28". */
+function monthEnd(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+}
+
 const styles = StyleSheet.create({
+  monthNav: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    marginTop: spacing.lg, marginBottom: spacing.sm,
+  },
+  monthArrow: { padding: spacing.xs },
+  monthText: { fontSize: 17, fontWeight: "700", color: colors.text, textAlign: "center" },
+  monthHint: { fontSize: 11, color: colors.textSubtle, textAlign: "center" },
   hero: { backgroundColor: colors.primary, borderColor: colors.primary, marginTop: spacing.md, padding: spacing.xl },
   heroLabel: { color: "#ffffffcc", fontSize: 14, fontWeight: "600" },
   heroValue: { color: "#fff", fontSize: 34, fontWeight: "700", marginTop: spacing.xs },

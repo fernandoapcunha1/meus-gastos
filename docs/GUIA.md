@@ -14,19 +14,18 @@ Há dois jeitos de usar, e dá para misturar os dois:
 
 ## Primeiro uso
 
-1. Abra o app. Ele vai para **Configurações**.
-2. Toque em **Usar sem conectar banco**. Se tiver a Pluggy, preencha as credenciais em vez disso.
-3. Na aba **Contas**, toque em **Nova conta** e crie as suas contas. Por exemplo:
-   - "Carteira", com o dinheiro que você tem em mãos;
-   - "Conta Itaú", com o saldo de hoje da conta.
+Na primeira vez, o app guia você:
 
-   O saldo de hoje é só o ponto de partida: não conta como entrada.
-4. Ainda em Configurações:
-   - **Crie a senha do backup** e guarde num gerenciador de senhas. Sem ela, nenhum backup abre.
-   - Ligue o **bloqueio** por PIN ou digital.
+1. **PIN:** crie um PIN (ou pule). Ele protege o app quando alguém pega seu celular.
+2. **Conectar o banco?** O app explica o que é a Pluggy e pergunta se você quer conectar agora
+   ou seguir só com lançamentos manuais. Na dúvida, siga sem conectar: dá para conectar depois em
+   Configurações.
+3. **Suas contas:** marque onde você tem dinheiro (Carteira, Conta corrente...) e, se quiser, o
+   saldo de hoje. O saldo de hoje é só o ponto de partida: não conta como entrada. Diga também se
+   recebe vale refeição ou alimentação.
+4. **Senha do backup:** crie e guarde num gerenciador de senhas. Sem ela, nenhum backup abre.
 
-Os vales (Alelo Refeição e Alimentação) já vêm criados. Se você não tem vale, apague os dois em
-**Contas › ⋮ › Apagar conta**.
+Tudo isso pode ser mudado depois: contas na aba **Contas**, senha e PIN em **Configurações**.
 
 ---
 
@@ -69,6 +68,27 @@ Educação, Serviços e taxas, Transferências, Renda, Investimentos e Outros.
 
 ---
 
+## Importar o extrato do banco
+
+Para não digitar tudo, importe o extrato que o seu banco exporta:
+
+1. No app ou site do banco, abra o extrato (ou a fatura do cartão) e procure **Exportar**,
+   **Baixar** ou **Compartilhar**. Escolha **OFX** (melhor) ou **CSV** e salve no celular.
+2. No Minhas Finanças: **Contas › Importar extrato do banco** (ou **⋮ › Importar extrato** na conta).
+3. Escolha a conta que recebe os lançamentos e o arquivo.
+4. Confira o resumo (quantidade, período, entradas e saídas) e toque em **Importar**.
+
+- **Pode importar o mesmo período de novo:** o que já está no app é ignorado. Assim, dá para
+  importar todo mês um extrato que pega alguns dias do mês anterior.
+- **Fatura de cartão:** se as compras aparecerem como entrada, ligue **Inverter entradas e
+  saídas** antes de importar. Na fatura do Nubank em CSV isso já vem ligado.
+- As categorias são sugeridas pela descrição. Corrija as erradas tocando no lançamento: o app
+  aprende para as próximas.
+- Pagamento de fatura e transferência entre suas contas vêm como saída comum. Abra o lançamento
+  e ligue **Movimentação interna** para não contar como gasto.
+
+---
+
 ## Casos especiais
 
 | Situação | Como lançar |
@@ -86,7 +106,8 @@ Educação, Serviços e taxas, Transferências, Renda, Investimentos e Outros.
 
 - **Início:** saldo em conta (ou total investido, se você tiver investimentos), entradas e gastos
   do mês, quanto você guardou contra a meta, suas contas, para onde foi o dinheiro e as últimas
-  transações.
+  transações. Use as **setas ao lado do mês** para ver meses anteriores; toque no nome do mês
+  para voltar ao atual.
 - **Transações:** os últimos 90 dias, com busca e filtros (por banco, cartões, manuais). O total
   de cada dia não inclui movimentações internas.
 - **Cartões** (só aparece com banco conectado): fatura aberta, última fatura e parcelas futuras.
@@ -125,5 +146,7 @@ certa. Se houver outras com a mesma descrição, o app pergunta se quer aplicar 
 **Com banco conectado, um Pix de hoje não apareceu.** A Pluggy atualiza cerca de uma vez por dia,
 então pode levar até 24 horas.
 
-**Recebi uma versão nova do app.** Instale por cima. Os dados continuam, desde que o APK novo
-venha da mesma pessoa que mandou o primeiro.
+**Como recebo versões novas?** Na maioria das vezes, sozinho: ao abrir, o app baixa a versão
+nova e pergunta se quer reiniciar. Para procurar na hora: **Configurações › Procurar
+atualização**. Algumas mudanças maiores exigem instalar um APK novo: instale por cima e os dados
+continuam, desde que o APK venha da mesma pessoa que mandou o primeiro.

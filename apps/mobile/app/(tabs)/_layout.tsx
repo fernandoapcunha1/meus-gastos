@@ -20,9 +20,9 @@ export default function TabsLayout() {
   const { withoutBank } = useData();
   const accounts = useAccounts();
   if (loading) return <Loading />;
-  // Primeiro uso (ou configuracao apagada): leva para a tela de configuracao,
-  // a nao ser que a pessoa tenha escolhido usar so com lancamentos manuais.
-  if (!settings && !withoutBank) return <Redirect href="/config" />;
+  // Primeiro uso (ou configuracao apagada): boas-vindas, a nao ser que a pessoa
+  // ja tenha escolhido usar so com lancamentos manuais.
+  if (!settings && !withoutBank) return <Redirect href="/boas-vindas" />;
   // Sem nenhum cartao (ex.: so lancamentos manuais), a aba Cartoes some.
   const hasCards = accounts.data?.some((a) => a.kind === "CREDIT") ?? true;
 

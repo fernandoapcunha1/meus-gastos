@@ -34,6 +34,7 @@ Preencha no `.env`: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID
 npm run pluggy:check       # testa a conexao com os bancos
 npm run sync               # sincroniza a Pluggy com o banco local (data/meus-gastos.db)
 npm run pair               # QR code para configurar o app (credenciais da Pluggy + dados atuais)
+npm run update -- "texto"  # publica atualizacao do app sem APK novo (EAS Update, canal preview)
 npm run dev:api            # API em http://127.0.0.1:3000
 npm run dev:mobile         # app
 npm test

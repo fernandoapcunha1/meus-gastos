@@ -161,6 +161,8 @@ export class Repository {
       getTransaction: db.prepare("SELECT * FROM transactions WHERE id = :id"),
       insertTransaction: db.prepare(`INSERT INTO transactions (${TRANSACTION_COLUMNS.join(", ")})
         VALUES (${TRANSACTION_COLUMNS.map((c) => `:${c}`).join(", ")})`),
+      insertIfAbsent: db.prepare(`INSERT OR IGNORE INTO transactions (${TRANSACTION_COLUMNS.join(", ")})
+        VALUES (${TRANSACTION_COLUMNS.map((c) => `:${c}`).join(", ")})`),
       deleteManual: db.prepare("DELETE FROM transactions WHERE id = :id AND source = 'manual'"),
       upsertBill: db.prepare(upsertSql("bills", BILL_COLUMNS)),
       billIds: db.prepare("SELECT id FROM bills WHERE account_id = :accountId"),
@@ -466,6 +468,11 @@ export class Repository {
     this.stmts.insertTransaction.run({ ...row, source: "manual" });
     if (group) this.db.prepare("UPDATE transactions SET user_group = :g WHERE id = :id").run({ id: row.id, g: group });
     return this.getTransaction(row.id)!;
+  }
+
+  /** Grava um lancamento importado de extrato; false se ja existia (mesmo id). */
+  insertImportedTransaction(row: TransactionRow): boolean {
+    return Number(this.stmts.insertIfAbsent.run({ ...row, source: "manual" }).changes) > 0;
   }
 
   /** Cria uma conta manual (tipo BANK). O saldo inicial fica em balance_cents e nao conta como entrada. */

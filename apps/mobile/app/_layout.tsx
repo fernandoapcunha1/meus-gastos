@@ -8,6 +8,12 @@ import { PrivacyProvider } from "../src/privacy";
 import { LockGate } from "../src/security/LockScreen";
 import { LockProvider } from "../src/security/lock";
 import { colors } from "../src/theme";
+import { useAutoUpdate } from "../src/updates";
+
+function AutoUpdate() {
+  useAutoUpdate();
+  return null;
+}
 
 export default function RootLayout() {
   const [queryClient] = useState(
@@ -24,6 +30,8 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="novo-lancamento" options={{ presentation: "modal", title: "Novo lancamento" }} />
           <Stack.Screen name="nova-conta" options={{ presentation: "modal", title: "Nova conta" }} />
+          <Stack.Screen name="importar-extrato" options={{ presentation: "modal", title: "Importar extrato" }} />
+          <Stack.Screen name="boas-vindas" options={{ headerShown: false }} />
           <Stack.Screen name="config" options={{ title: "Configuracoes" }} />
           <Stack.Screen name="scan" options={{ title: "Escanear QR do PC" }} />
           <Stack.Screen name="importar" options={{ presentation: "modal", title: "Importar dados" }} />
@@ -31,6 +39,7 @@ export default function RootLayout() {
           <Stack.Screen name="meta" options={{ presentation: "modal", title: "Meta de economia" }} />
         </Stack>
         <LockGate />
+        <AutoUpdate />
       </PrivacyProvider>
       </LockProvider>
       </DataProvider>

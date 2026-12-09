@@ -13,13 +13,12 @@ quem te passou o app. Depois de instalar, veja o [GUIA.md](GUIA.md) para aprende
 
 1. Abra o arquivo `.apk` no celular. O Android vai pedir para permitir "instalar apps
    desconhecidos" para o app onde o arquivo está (WhatsApp, Drive, Chrome...). Permita e instale.
-2. Abra o **Minhas Finanças**. Ele vai para Configurações.
-3. Escolha:
-   - **Usar sem conectar banco:** você lança à mão e o app classifica sozinho. Pronto para usar.
-   - **Conectar bancos:** veja a parte 2.
-4. Em Configurações, **crie a senha do backup** (guarde num gerenciador de senhas) e o **PIN**.
+2. Abra o **Minhas Finanças** e siga as boas-vindas: PIN, escolha entre conectar o banco ou
+   seguir só com lançamentos manuais, suas contas e a senha do backup (guarde num gerenciador de
+   senhas). Para conectar o banco, veja a parte 2.
 
-**Versões novas:** quem te mandou o APK manda o novo. Instale por cima e os dados continuam.
+**Versões novas:** a maioria chega sozinha (o app baixa e pede para reiniciar). Quando for
+preciso um APK novo, quem te mandou o primeiro manda o novo: instale por cima e os dados continuam.
 Se você trocar para um APK gerado por outra pessoa (ou por você, na parte 3), o Android não deixa
 instalar por cima. Nesse caso, exporte um backup, desinstale, instale o novo e restaure.
 

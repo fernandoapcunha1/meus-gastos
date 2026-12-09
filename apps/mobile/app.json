@@ -2,7 +2,7 @@
   "expo": {
     "name": "Minhas Finanças",
     "slug": "meus-gastos",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
@@ -13,10 +13,14 @@
         "backgroundImage": "./assets/adaptive-background.png",
         "backgroundColor": "#2a8199"
       },
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": [
+        "android.permission.CAMERA",
         "android.permission.CAMERA"
-      ]
+      ],
+      "runtimeVersion": {
+        "policy": "fingerprint"
+      }
     },
     "plugins": [
       "expo-router",
@@ -43,6 +47,10 @@
         "projectId": "cc7c7049-2de6-4dab-9262-6d65d3d176ed"
       }
     },
-    "owner": "drjohnborges"
+    "owner": "drjohnborges",
+    "updates": {
+      "url": "https://u.expo.dev/cc7c7049-2de6-4dab-9262-6d65d3d176ed"
+    },
+    "ios": {}
   }
 }

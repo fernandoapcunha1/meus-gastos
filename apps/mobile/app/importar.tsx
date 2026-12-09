@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { Card } from "../src/components/ui";
 import { decrypt, downloadBackup, MIN_PASSPHRASE, pickBackupFile, setPassphrase } from "../src/data/backup";
+import { useSettings } from "../src/api/settings";
 import { useData } from "../src/data/store";
 import { colors, font, radius, spacing } from "../src/theme";
 
@@ -14,7 +15,8 @@ export default function Importar() {
   const router = useRouter();
   const { url } = useLocalSearchParams<{ url?: string }>();
   // Depois de trocar o banco, o app sincroniza sozinho com a Pluggy se estiver desatualizado.
-  const { restore } = useData();
+  const { restore, setWithoutBank } = useData();
+  const { settings } = useSettings();
   const [pass, setPass] = useState("");
   const [busy, setBusy] = useState<string>();
 
@@ -30,6 +32,8 @@ export default function Importar() {
       setBusy("Abrindo o backup...");
       const plain = await decrypt(enc, pass);
       const { transactions } = restore(plain);
+      // Sem Pluggy neste celular, o app abre com os dados restaurados (sem voltar as boas-vindas).
+      if (!settings) setWithoutBank(true);
       // A mesma senha passa a proteger os backups feitos no celular.
       await setPassphrase(pass);
       setBusy(undefined);

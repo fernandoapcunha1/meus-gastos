@@ -42,6 +42,7 @@ export default function Contas() {
   const setBalance = useSetAccountBalance();
   const [editing, setEditing] = useState<Account | null>(null);
   const [balanceText, setBalanceText] = useState("");
+  const [menuFor, setMenuFor] = useState<Account | null>(null);
 
   const { refreshing, refresh } = useRefresh();
   const error = accounts.error ?? txs.error;
@@ -54,18 +55,24 @@ export default function Contas() {
   const open = (accountId: string, kind: "credit" | "expense") =>
     router.push({ pathname: "/novo-lancamento", params: { accountId, kind } });
 
-  const options = (a: Account) =>
-    Alert.alert(accountLabel(a), undefined, [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Ajustar saldo",
-        onPress: () => {
-          setBalanceText("");
-          setEditing(a);
-        },
+  // Menu proprio: o alerta do Android mostra no maximo 3 botoes.
+  const options = (a: Account) => setMenuFor(a);
+  const menuItems = (a: Account): { label: string; icon: IconName; danger?: boolean; run: () => void }[] => [
+    {
+      label: "Importar extrato",
+      icon: "document-text-outline",
+      run: () => router.push({ pathname: "/importar-extrato", params: { accountId: a.id } }),
+    },
+    {
+      label: "Ajustar saldo",
+      icon: "create-outline",
+      run: () => {
+        setBalanceText("");
+        setEditing(a);
       },
-      { text: "Apagar conta", style: "destructive", onPress: () => confirmDelete(a) },
-    ]);
+    },
+    { label: "Apagar conta", icon: "trash-outline", danger: true, run: () => confirmDelete(a) },
+  ];
 
   const confirmDelete = (a: Account) =>
     Alert.alert(
@@ -110,7 +117,7 @@ export default function Contas() {
 
   return (
     <Screen title="Contas" right={newAccount} refreshing={refreshing} onRefresh={refresh}>
-      <Text style={styles.tip}>Contas que voce mesmo lanca. Toque nos tres pontos para ajustar o saldo ou apagar.</Text>
+      <Text style={styles.tip}>Contas que voce mesmo lanca. Toque nos tres pontos para importar extrato, ajustar o saldo ou apagar.</Text>
 
       {manual.length === 0 ? (
         <Card style={{ marginTop: spacing.md }}>
@@ -146,6 +153,10 @@ export default function Contas() {
         <Ionicons name="add" size={20} color={colors.primary} />
         <Text style={styles.addAccountText}>Nova conta</Text>
       </Pressable>
+      <Pressable onPress={() => router.push("/importar-extrato")} style={styles.addAccount}>
+        <Ionicons name="document-text-outline" size={20} color={colors.primary} />
+        <Text style={styles.addAccountText}>Importar extrato do banco (OFX/CSV)</Text>
+      </Pressable>
 
       <SectionHeader title="Lancamentos" />
       <Text style={styles.tip}>Toque para ver ou corrigir a categoria; segure para apagar.</Text>
@@ -173,6 +184,29 @@ export default function Contas() {
           })
         )}
       </Card>
+
+      <Modal visible={!!menuFor} transparent animationType="fade" onRequestClose={() => setMenuFor(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setMenuFor(null)}>
+          <Card style={styles.dialog}>
+            <Text style={font.section}>{menuFor ? accountLabel(menuFor) : ""}</Text>
+            {menuFor
+              ? menuItems(menuFor).map((item) => (
+                  <Pressable
+                    key={item.label}
+                    style={styles.menuItem}
+                    onPress={() => {
+                      setMenuFor(null);
+                      item.run();
+                    }}
+                  >
+                    <Ionicons name={item.icon} size={20} color={item.danger ? colors.expense : colors.text} />
+                    <Text style={[font.body, item.danger && { color: colors.expense }]}>{item.label}</Text>
+                  </Pressable>
+                ))
+              : null}
+          </Card>
+        </Pressable>
+      </Modal>
 
       <Modal visible={!!editing} transparent animationType="fade" onRequestClose={() => setEditing(null)}>
         <View style={styles.backdrop}>
@@ -246,6 +280,7 @@ const styles = StyleSheet.create({
   empty: { textAlign: "center", color: colors.textMuted, padding: spacing.xl },
   backdrop: { flex: 1, backgroundColor: "#0008", justifyContent: "center", padding: spacing.xl },
   dialog: { gap: spacing.md },
+  menuItem: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm },
   input: {
     backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.lg,
     paddingVertical: 12, fontSize: 18, color: colors.text, borderWidth: 1, borderColor: colors.border,

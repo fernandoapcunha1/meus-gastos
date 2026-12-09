@@ -121,6 +121,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     (plain: Uint8Array) => {
       const info = restoreFromBytes(opened.raw, plain);
       setLastSyncAt(svc.repo.getSetting(LAST_SYNC));
+      setWithoutBankState(svc.repo.getSetting(NO_BANK) === "1");
       void qc.invalidateQueries();
       return info;
     },
