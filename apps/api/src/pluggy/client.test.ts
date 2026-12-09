@@ -78,6 +78,14 @@ describe("detectInstitution", () => {
   it("identifica pelo nome das contas", () => {
     expect(detectInstitution([acc("Banco Bradesco"), acc("VISA SIGNATURE")])).toBe("Bradesco");
     expect(detectInstitution([acc("Nu Pagamentos S.A. - Instituicao de Pagamento"), acc("platinum")])).toBe("Nubank");
-    expect(detectInstitution([acc("Outro banco")])).toBeNull();
+  });
+  it("reconhece Santander e 99Pay", () => {
+    expect(detectInstitution([acc("BANCO SANTANDER (BRASIL) S.A."), acc("SANTANDER FREE")])).toBe("Santander");
+    expect(detectInstitution([acc("99PAY IP S.A.")])).toBe("99Pay");
+  });
+  it("banco fora da lista: usa o nome da conta corrente, nunca o conector", () => {
+    expect(detectInstitution([acc("BANCO EXEMPLO S.A.")])).toBe("Exemplo");
+    expect(detectInstitution([acc("Fintech Qualquer Ltda")])).toBe("Fintech Qualquer");
+    expect(detectInstitution([])).toBeNull();
   });
 });

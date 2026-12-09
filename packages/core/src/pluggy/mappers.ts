@@ -20,11 +20,52 @@ export function toItemStatus(item: PluggyItem): ItemStatus {
  * Pelo MeuPluggy todas as conexoes tem o mesmo conector ("MeuPluggy"),
  * entao identificamos o banco pelos nomes das contas.
  */
+const KNOWN_INSTITUTIONS: [RegExp, string][] = [
+  [/bradesco/, "Bradesco"],
+  [/nu pagamentos|nubank|\bnu financeira/, "Nubank"],
+  [/santander/, "Santander"],
+  [/\b99\s?pay\b|\b99\s?(bank|ip|tecnologia)\b|^99\b/, "99Pay"],
+  [/ita[uú]/, "Itaú"],
+  [/caixa econ[oô]mica|\bcaixa\b/, "Caixa"],
+  [/banco do brasil|ourocard/, "Banco do Brasil"],
+  [/banco inter\b/, "Inter"],
+  [/\bc6\b/, "C6 Bank"],
+  [/picpay/, "PicPay"],
+  [/mercado ?pago/, "Mercado Pago"],
+  [/pagseguro|pagbank/, "PagBank"],
+  [/\bbtg\b/, "BTG Pactual"],
+  [/xp investimentos/, "XP"],
+  [/sicredi/, "Sicredi"],
+  [/sicoob/, "Sicoob"],
+  [/banco original/, "Original"],
+  [/\bneon\b/, "Neon"],
+  [/banrisul/, "Banrisul"],
+  [/banco votorantim/, "BV"],
+];
+
+/** "BANCO SANTANDER (BRASIL) S.A." -> "Santander (Brasil)"; usado quando o banco nao esta na lista. */
+function cleanBankName(name: string): string | null {
+  const cleaned = name
+    .replace(/\s*-\s*institui[cç][aã]o de pagamento.*$/i, "")
+    .replace(/(\s+(s\.?\s?\/?a\.?|ltda\.?|ip))+\s*$/i, "")
+    .replace(/^banco\s+/i, "")
+    .trim();
+  if (!cleaned) return null;
+  return cleaned
+    .toLowerCase()
+    .replace(/(^|[\s(])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+}
+
+/**
+ * Pelo MeuPluggy todas as conexoes tem o mesmo conector ("MeuPluggy"),
+ * entao identificamos o banco pelos nomes das contas. Banco fora da lista:
+ * usa o nome da conta corrente (que pelo Open Finance costuma ser o nome do banco).
+ */
 export function detectInstitution(accounts: PluggyAccount[]): string | null {
   const names = accounts.map((a) => `${a.name} ${a.marketingName ?? ""}`).join(" ").toLowerCase();
-  if (names.includes("bradesco")) return "Bradesco";
-  if (names.includes("nu pagamentos") || names.includes("nubank")) return "Nubank";
-  return null;
+  for (const [pattern, label] of KNOWN_INSTITUTIONS) if (pattern.test(names)) return label;
+  const bank = accounts.find((a) => a.type === "BANK");
+  return bank ? cleanBankName(bank.name) : null;
 }
 
 export function toItemRow(item: PluggyItem, syncedAt: string, institution: string | null = null): ItemRow {
