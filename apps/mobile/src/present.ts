@@ -10,9 +10,7 @@ export function isVale(accountId: string): boolean {
 }
 
 export function institutionColor(institution?: string): string {
-  if (institution === "Bradesco") return colors.bradesco;
-  if (institution === "Nubank") return colors.nubank;
-  return colors.primary;
+  return (institution && colors.institutions[institution]) || colors.primary;
 }
 
 /** Conta criada pelo usuario (nao veio da Pluggy e nao e um dos vales). */

@@ -387,6 +387,19 @@ export function normalizeDescription(description: string): string {
     .replace(/^[*&|/ ]+|[*&|/ ]+$/g, "");
 }
 
+const DEBIT_CARD = /DEBITO VISA|VISA ELECTRON|ELECTRON|MAESTRO|DEB(ITO)? MC\b|DEB(ITO)? MASTER|DEB(ITO)? ELO\b|ELO DEB|CARTAO DE? DEB|CARTAO DEBITO|COMPRA CARTAO|COMPRA NO DEBITO|COMPRA DEBITO|COMPRA DEB\b/;
+const NOT_CARD = /AUTOMATICO|AUT\b|PIX|TARIFA|IOF|JUROS|ESTORNO|FATURA/;
+
+/**
+ * Compra feita com o cartao de debito, reconhecida pela descricao no extrato da conta
+ * ("DEBITO VISA ELECTRON PADARIA", "COMPRA CARTAO DEB MC", "Compra no debito - Loja").
+ * A Pluggy nao separa o cartao de debito: a compra aparece como saida da conta corrente.
+ */
+export function isDebitCardPurchase(description: string): boolean {
+  const text = normalizeDescription(description);
+  return DEBIT_CARD.test(text) && !NOT_CARD.test(text);
+}
+
 /** GET /api/savings: um item por mes, do mais antigo para o mais recente. */
 export type SavingsMonth = {
   month: string;

@@ -14,9 +14,31 @@ export const colors = {
   expense: "#c2412d",
   income: "#2f7d4f",
   pending: "#b7791f",
-  // Cor de cada instituicao/beneficio nos cards e na lista.
-  bradesco: "#cc092f",
-  nubank: "#820ad1",
+  // Cor de cada instituicao (nome como em detectInstitution) nos cards e na lista.
+  // Cores da marca, escurecidas quando claras demais (amarelo, laranja, azul-claro) para
+  // ler texto branco por cima e icone sobre o fundo claro (contraste >= 3:1).
+  institutions: {
+    Bradesco: "#cc092f",
+    Nubank: "#820ad1",
+    Santander: "#ec0000",
+    "99Pay": "#9e7600",
+    "Itaú": "#e35f00",
+    Caixa: "#005ca9",
+    "Banco do Brasil": "#3a4fd9",
+    Inter: "#e06400",
+    "C6 Bank": "#242424",
+    PicPay: "#0e8f45",
+    "Mercado Pago": "#007fc2",
+    PagBank: "#0f8a5f",
+    "BTG Pactual": "#0b2a5b",
+    XP: "#1f1f1f",
+    Sicredi: "#3a8a12",
+    Sicoob: "#00513f",
+    Original: "#00894a",
+    Neon: "#0088a8",
+    Banrisul: "#00468c",
+    BV: "#1d3fbf",
+  } as Record<string, string>,
   refeicao: "#e67e22",
   alimentacao: "#2b8a3e",
   // Contas manuais criadas pelo usuario (uma cor por conta).

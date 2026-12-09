@@ -23,8 +23,9 @@ export default function TabsLayout() {
   // Primeiro uso (ou configuracao apagada): boas-vindas, a nao ser que a pessoa
   // ja tenha escolhido usar so com lancamentos manuais.
   if (!settings && !withoutBank) return <Redirect href="/boas-vindas" />;
-  // Sem nenhum cartao (ex.: so lancamentos manuais), a aba Cartoes some.
-  const hasCards = accounts.data?.some((a) => a.kind === "CREDIT") ?? true;
+  // Cartao de credito ou conta conectada (cartao de debito). So lancamentos manuais: a aba some.
+  const hasCards =
+    accounts.data?.some((a) => a.kind === "CREDIT" || (a.kind === "BANK" && a.source === "pluggy")) ?? true;
 
   return (
     <Tabs

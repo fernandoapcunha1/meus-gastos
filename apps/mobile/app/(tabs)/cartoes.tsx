@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
+import { isDebitCardPurchase, type Account, type Transaction } from "@meus-gastos/shared";
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useAccounts, useCards, useTransactions, useRefresh } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
@@ -12,26 +13,130 @@ import { colors, radius, spacing } from "../../src/theme";
 
 const DAYS = 45;
 
+type Entry = { key: string; type: "credit" | "debit"; account: Account };
+
+function monthOf(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Compras no cartao de debito de uma conta (gastos reconhecidos pela descricao). */
+function debitPurchases(list: Transaction[], accountId: string): Transaction[] {
+  return list.filter((t) => t.accountId === accountId && t.amount < 0 && !t.internal && isDebitCardPurchase(t.description));
+}
+
 export default function Cartoes() {
   const money = useMoney();
   const { hidden } = usePrivacy();
   const router = useRouter();
   const accounts = useAccounts();
   const summaries = useCards();
-  const cards = (accounts.data ?? []).filter((a) => a.kind === "CREDIT");
-  const [selectedId, setSelectedId] = useState<string>();
-  const card = cards.find((c) => c.id === selectedId) ?? cards[0];
+  // Cartoes de credito e, para cada conta conectada, o cartao de debito dela.
+  const entries: Entry[] = [
+    ...(accounts.data ?? []).filter((a) => a.kind === "CREDIT").map((a) => ({ key: `c:${a.id}`, type: "credit" as const, account: a })),
+    ...(accounts.data ?? [])
+      .filter((a) => a.kind === "BANK" && a.source === "pluggy")
+      .map((a) => ({ key: `d:${a.id}`, type: "debit" as const, account: a })),
+  ];
+  const [selectedKey, setSelectedKey] = useState<string>();
+  const entry = entries.find((e) => e.key === selectedKey) ?? entries[0];
+  const card = entry?.account;
   const from = useMemo(() => new Date(Date.now() - DAYS * 864e5).toISOString().slice(0, 10), []);
   const txs = useTransactions({ accountId: card?.id, from, limit: 1000 });
+  // Todas as contas no periodo: o gasto no debito de cada cartao aparece no seletor.
+  const recent = useTransactions({ from, limit: 10000 });
 
   const { refreshing, refresh } = useRefresh();
-  const error = accounts.error ?? summaries.error ?? txs.error;
+  const error = accounts.error ?? summaries.error ?? txs.error ?? recent.error;
   if (error) return <Screen title="Cartoes"><ErrorState error={error} onRetry={refresh} /></Screen>;
   if (!accounts.data || !summaries.data) return <Screen title="Cartoes"><Loading /></Screen>;
   const billOf = (id: string) => summaries.data.find((c) => c.accountId === id);
-  if (!card) return <Screen title="Cartoes"><Text style={styles.hint}>Nenhum cartao encontrado.</Text></Screen>;
+  if (!entry || !card) return <Screen title="Cartoes"><Text style={styles.hint}>Nenhum cartao encontrado.</Text></Screen>;
+
+  const month = monthOf(new Date().toISOString());
+  const debitMonthTotal = (accountId: string) =>
+    debitPurchases(recent.data ?? [], accountId)
+      .filter((t) => monthOf(t.date) === month)
+      .reduce((sum, t) => sum - t.amount, 0);
 
   const color = accountColor(card);
+  const selector = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.selector}>
+      {entries.map((e) => (
+        <Pressable
+          key={e.key}
+          onPress={() => setSelectedKey(e.key)}
+          style={[
+            styles.cardVisual,
+            entries.length <= 2 ? { flex: 1 } : { width: 165 },
+            { backgroundColor: accountColor(e.account) },
+            e.key !== entry.key && styles.cardInactive,
+          ]}
+        >
+          <Text style={styles.cardBrand}>{e.account.institution}</Text>
+          <Text style={styles.cardName} numberOfLines={1}>
+            {e.type === "debit" ? "Cartao de debito" : [accountLabel(e.account), e.account.brand].filter(Boolean).join(" · ")}
+          </Text>
+          <Text style={styles.cardLabel}>{e.type === "debit" ? "Gasto no mes" : "Fatura aberta"}</Text>
+          <Text style={styles.cardValue}>{money(e.type === "debit" ? debitMonthTotal(e.account.id) : billOf(e.account.id)?.openBill ?? 0)}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+
+  if (entry.type === "debit") {
+    const purchases = debitPurchases(txs.data ?? [], card.id);
+    const thisMonth = purchases.filter((t) => monthOf(t.date) === month);
+    const total = thisMonth.reduce((sum, t) => sum - t.amount, 0);
+    return (
+      <Screen title="Cartoes" refreshing={refreshing} onRefresh={refresh}>
+        {selector}
+        <Card style={{ marginTop: spacing.lg, gap: spacing.md }}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.label}>Gasto no debito em {monthKeyLabel(month)}</Text>
+            <Text style={styles.value}>{money(total)}</Text>
+          </View>
+          <Text style={styles.hint}>
+            {thisMonth.length} {thisMonth.length === 1 ? "compra" : "compras"}
+            {thisMonth.length > 0 ? ` · media de ${money(total / thisMonth.length)} por compra` : ""}
+          </Text>
+          <Divider />
+          <View style={styles.rowBetween}>
+            <Text style={styles.label}>Saldo da {accountLabel(card)}</Text>
+            <Text style={styles.value}>{money(card.balance)}</Text>
+          </View>
+          <Text style={styles.hint}>
+            No debito a compra sai direto da conta. O app reconhece as compras pela descricao do extrato
+            (ex.: "DEBITO VISA ELECTRON"); Pix e transferencias ficam de fora.
+          </Text>
+        </Card>
+
+        <SectionHeader title={`Compras no debito (${DAYS} dias)`} />
+        {!txs.data ? (
+          <Loading />
+        ) : (
+          <Card style={{ paddingVertical: spacing.xs }}>
+            {purchases.length === 0 ? <Text style={[styles.hint, { padding: spacing.lg }]}>Nenhuma compra no debito.</Text> : null}
+            {purchases.map((t, i) => (
+              <View key={t.id}>
+                {i > 0 ? <Divider /> : null}
+                <TransactionRow
+                  icon={groupIcon(t.group)}
+                  iconColor={color}
+                  title={t.description}
+                  subtitle={dayLabel(t.date)}
+                  amount={t.amount}
+                  badge={t.status === "PENDING" ? "pendente" : undefined}
+                  onPress={() => router.push(`/transacao/${encodeURIComponent(t.id)}`)}
+                />
+              </View>
+            ))}
+          </Card>
+        )}
+      </Screen>
+    );
+  }
+
   const used = card.creditLimit != null && card.availableLimit != null ? card.creditLimit - card.availableLimit : undefined;
   const usedPct = used != null && card.creditLimit ? Math.min(Math.max(used / card.creditLimit, 0), 1) : 0;
   const list = txs.data ?? [];
@@ -43,20 +148,7 @@ export default function Cartoes() {
 
   return (
     <Screen title="Cartoes" refreshing={refreshing} onRefresh={refresh}>
-      <View style={styles.selector}>
-        {cards.map((c) => (
-          <Pressable
-            key={c.id}
-            onPress={() => setSelectedId(c.id)}
-            style={[styles.cardVisual, { backgroundColor: accountColor(c) }, c.id !== card.id && styles.cardInactive]}
-          >
-            <Text style={styles.cardBrand}>{c.institution}</Text>
-            <Text style={styles.cardName} numberOfLines={1}>{[accountLabel(c), c.brand].filter(Boolean).join(" · ")}</Text>
-            <Text style={styles.cardLabel}>Fatura aberta</Text>
-            <Text style={styles.cardValue}>{money(billOf(c.id)?.openBill ?? 0)}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {selector}
 
       <Card style={{ marginTop: spacing.lg, gap: spacing.md }}>
         <View style={styles.rowBetween}>
@@ -158,8 +250,8 @@ export default function Cartoes() {
 }
 
 const styles = StyleSheet.create({
-  selector: { flexDirection: "row", gap: spacing.md, marginTop: spacing.md },
-  cardVisual: { flex: 1, borderRadius: radius.lg, padding: spacing.lg, minHeight: 150, justifyContent: "flex-end", gap: 2 },
+  selector: { flexGrow: 1, gap: spacing.md, marginTop: spacing.md },
+  cardVisual: { borderRadius: radius.lg, padding: spacing.lg, minHeight: 150, justifyContent: "flex-end", gap: 2 },
   cardInactive: { opacity: 0.45 },
   cardBrand: { position: "absolute", top: spacing.lg, left: spacing.lg, color: "#fff", fontWeight: "800", fontSize: 15 },
   cardName: { color: "#ffffffcc", fontSize: 12 },
