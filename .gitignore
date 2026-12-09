@@ -1,0 +1,19 @@
+node_modules/
+.expo/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+
+# Dados financeiros nunca vao para o Git
+*.db
+*.sqlite
+*.csv
+*.ofx
+exports/
+data/
+backups/

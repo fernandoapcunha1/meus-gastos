@@ -1,0 +1,19 @@
+{
+  "name": "meus-gastos",
+  "private": true,
+  "engines": { "node": ">=22.9" },
+  "workspaces": [
+    "apps/mobile",
+    "apps/api",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev --workspace @meus-gastos/api",
+    "dev:mobile": "npm run start --workspace @meus-gastos/mobile",
+    "pluggy:check": "npm run pluggy:check --workspace @meus-gastos/api",
+    "token": "node -e \"console.log(require('node:crypto').randomBytes(32).toString('hex'))\"",
+    "test": "npm run test --workspace @meus-gastos/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "hooks": "git config core.hooksPath .githooks"
+  }
+}
