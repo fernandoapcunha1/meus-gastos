@@ -150,9 +150,48 @@ export function detectTransferPairs(db: Db): string[] {
   return pairs;
 }
 
-/** Roda a deteccao e grava o resultado. Chamado ao fim de cada sync. */
-export function refreshTransferPairs(repo: Repository): number {
-  const ids = detectTransferPairs(repo.db);
-  repo.setPairedInternal(ids);
-  return ids.length / 2;
+/**
+ * Detecta pagamentos de fatura de cartao feitos pela conta que a Pluggy nao categorizou
+ * como "Credit card payment" (ex.: PIX/boleto "PAGTO FATURA" vindo como "Transfers").
+ * Os gastos ja contam em cada compra do cartao; o pagamento da fatura contaria em dobro.
+ *
+ * E pagamento de fatura a saida na conta que:
+ * - tem o mesmo valor de uma fatura (ate R$ 1 de diferenca) em ate 10 dias do vencimento
+ *   (qualquer categoria: PIX, TED, boleto), ou
+ * - e uma transferencia com "FATURA" na descricao (pagamento parcial, fatura antiga).
+ */
+export function detectBillPayments(db: Db): string[] {
+  const rows = db
+    .prepare(`SELECT t.* FROM transactions t JOIN accounts a ON a.id = t.account_id
+      WHERE a.kind = 'BANK' AND t.source = 'pluggy' AND t.amount_cents < 0 AND t.user_internal IS NULL`)
+    .all() as StoredTransactionRow[];
+  const bills = db.prepare("SELECT total_cents, due_date FROM bills WHERE total_cents > 0").all() as {
+    total_cents: number; due_date: string;
+  }[];
+  const DAY = 864e5;
+  const transferLike = (r: StoredTransactionRow) =>
+    r.category == null || TRANSFER_CATEGORIES.has(r.category) || r.category === "Credit card payment";
+
+  return rows
+    .filter(
+      (r) =>
+        (transferLike(r) && BILL_DESCRIPTION.test(r.description)) ||
+        bills.some(
+          (b) =>
+            Math.abs(b.total_cents + r.amount_cents) <= 100 &&
+            Math.abs(Date.parse(b.due_date) - Date.parse(r.date)) <= 10 * DAY,
+        ),
+    )
+    .map((r) => r.id);
+}
+
+const BILL_DESCRIPTION = /\bFATURA\b/i;
+
+/** Roda as deteccoes automaticas e grava o resultado. Chamado ao fim de cada sync. */
+export function refreshTransferPairs(repo: Repository): { pairs: number; billPayments: number } {
+  const pairIds = detectTransferPairs(repo.db);
+  const paired = new Set(pairIds);
+  const billIds = detectBillPayments(repo.db).filter((id) => !paired.has(id));
+  repo.setPairedInternal([...pairIds, ...billIds]);
+  return { pairs: pairIds.length / 2, billPayments: billIds.length };
 }

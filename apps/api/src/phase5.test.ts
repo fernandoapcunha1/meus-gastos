@@ -3,7 +3,7 @@ import { buildApp } from "./app.js";
 import type { Config } from "./config.js";
 import { openDatabase } from "./db/database.js";
 import { Repository, todayBR } from "./db/repository.js";
-import { addMonths, recurringExpenses, savingsHistory } from "./insights.js";
+import { addMonths, recurringExpenses, refreshTransferPairs, savingsHistory } from "./insights.js";
 import type { PluggyClient } from "./pluggy/client.js";
 import type { PluggyAccount, PluggyTransaction } from "./pluggy/types.js";
 import { syncAll } from "./sync.js";
@@ -129,6 +129,31 @@ describe("transferencias entre contas proprias", () => {
     await app.inject({ method: "PATCH", url: "/api/transactions/out", headers: auth, payload: { internal: false } });
     await app.inject({ method: "POST", url: "/api/sync", headers: auth });
     expect(repo.getTransaction("out")?.internal).toBe(false);
+  });
+});
+
+describe("pagamento de fatura pela conta", () => {
+  it("nao conta em dobro quando vem como transferencia", async () => {
+    const { repo } = await setup([
+      // Valor igual ao da fatura, perto do vencimento, vindo como PIX.
+      tx("pix-fatura", "brad", -300, "PIX ENVIADO", "Transfer - PIX", day(thisMonth, 10)),
+      // Pagamento parcial com "FATURA" na descricao, sem fatura correspondente.
+      tx("parcial", "brad", -150, "PAGTO FATURA", "Transfers", day(thisMonth, 12)),
+      // Conta de telefone: "FATURA" na descricao, mas nao e transferencia nem bate com fatura.
+      tx("claro", "brad", -80, "FATURA CLARO", "Telecommunications", day(thisMonth, 12)),
+      // PIX qualquer, valor diferente da fatura.
+      tx("pix-amigo", "brad", -45, "PIX ENVIADO", "Transfer - PIX", day(thisMonth, 10)),
+    ]);
+    repo.db
+      .prepare("INSERT INTO bills (id, account_id, due_date, total_cents, synced_at) VALUES ('b1', 'nu', :due, 30000, :now)")
+      .run({ due: day(thisMonth, 9), now: new Date().toISOString() });
+    expect(refreshTransferPairs(repo)).toEqual({ pairs: 0, billPayments: 2 });
+
+    expect(repo.getTransaction("pix-fatura")?.internal).toBe(true);
+    expect(repo.getTransaction("parcial")?.internal).toBe(true);
+    expect(repo.getTransaction("claro")?.internal).toBe(false);
+    expect(repo.getTransaction("pix-amigo")?.internal).toBe(false);
+    expect(repo.monthSummary(thisMonth).expenses).toBe(80 + 45);
   });
 });
 

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAccounts, useCards, useInvestments, useSummary, useTransactions } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
 import { ErrorState, Loading } from "../../src/components/states";
+import { DonutChart, toSlices } from "../../src/components/DonutChart";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow } from "../../src/components/ui";
 import { dayLabel, fullDate, monthLabel, rateLabel } from "../../src/format";
 import { useMoney } from "../../src/privacy";
@@ -173,6 +174,18 @@ export default function Inicio() {
                 </View>
               </View>
             ))}
+          </Card>
+        </>
+      ) : null}
+
+      {s.byGroup.length > 0 ? (
+        <>
+          <SectionHeader title="De onde vem cada gasto" />
+          <Card>
+            <DonutChart
+              format={money}
+              slices={toSlices(s.byGroup.map((g) => ({ key: g.group, label: groupLabel(g.group), value: g.total })))}
+            />
           </Card>
         </>
       ) : null}

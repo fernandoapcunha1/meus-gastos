@@ -82,6 +82,9 @@ A API tambem sincroniza sozinha ao iniciar e a cada `SYNC_INTERVAL_HOURS` (padra
   calculada pelos lancamentos ate hoje que ainda nao entraram numa fatura fechada.
 - Grupos: ~15 grupos proprios (moradia, mercado, alimentacao, ...) derivados da categoria da Pluggy.
   Prioridade: correcao manual > regra (descricao normalizada) > automatico. A sync nunca apaga correcoes.
+- Pagamento de fatura pela conta e sempre interno (os gastos ja contam em cada compra do cartao).
+  Alem da categoria da Pluggy, detectamos pelo valor igual ao de uma fatura (ate R$ 1, ate 10 dias
+  do vencimento) e por transferencias com "FATURA" na descricao.
 - Transferencia entre contas proprias: entrada e saida de mesmo valor em contas diferentes em ate 2 dias
   viram internas automaticamente (a nao ser que voce marque a transacao manualmente).
 - Meta de economia: guardado = aplicado em investimentos (CDB, RDB, caixinha, previdencia) - resgatado
