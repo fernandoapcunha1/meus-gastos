@@ -69,6 +69,11 @@ A API tambem sincroniza sozinha ao iniciar e a cada `SYNC_INTERVAL_HOURS` (padra
 4. No primeiro uso o app pede a configuracao: rode `npm run pair` e escaneie o QR.
    O token fica no armazenamento seguro do Android.
 
+## Servidor e backup
+
+A API pode rodar 24h numa VM gratuita da Oracle, acessivel so pelo Tailscale com HTTPS: veja [docs/DEPLOY.md](docs/DEPLOY.md).
+Backup diario criptografado com `BACKUP_PASSPHRASE` (`npm run backup`, `npm run restore`, `npm run backup:pull`).
+
 ## Dados
 
 - Banco SQLite em `data/meus-gastos.db` (fora do Git). Valores gravados em centavos.

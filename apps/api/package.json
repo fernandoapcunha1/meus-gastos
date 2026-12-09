@@ -9,7 +9,10 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "sync": "tsx --env-file-if-exists=../../.env scripts/sync.ts",
-    "pair": "tsx --env-file-if-exists=../../.env scripts/pair.ts"
+    "pair": "tsx --env-file-if-exists=../../.env scripts/pair.ts",
+    "backup": "tsx --env-file-if-exists=../../.env scripts/backup.ts",
+    "restore": "tsx --env-file-if-exists=../../.env scripts/restore.ts",
+    "backup:pull": "tsx --env-file-if-exists=../../.env scripts/backup-pull.ts"
   },
   "dependencies": {
     "@meus-gastos/shared": "0.1.0",

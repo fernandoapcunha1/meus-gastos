@@ -9,12 +9,22 @@ import { loadConfig } from "../src/config.js";
 
 const TAILSCALE_WIN = "C:\\Program Files\\Tailscale\\tailscale.exe";
 
+/** Se o `tailscale serve` publica HTTPS (porta 443) neste nome, usa https://<nome>. */
+function servesHttps(bin: string, dns: string): boolean {
+  try {
+    const serve = JSON.parse(execFileSync(bin, ["serve", "status", "--json"], { encoding: "utf8" }) || "{}");
+    return Object.keys(serve.Web ?? {}).includes(`${dns}:443`);
+  } catch {
+    return false;
+  }
+}
+
 function tailscaleUrl(port: number): string | undefined {
   for (const bin of ["tailscale", TAILSCALE_WIN]) {
     try {
       const status = JSON.parse(execFileSync(bin, ["status", "--json"], { encoding: "utf8" }));
       const dns = String(status.Self?.DNSName ?? "").replace(/\.$/, "");
-      if (dns) return `http://${dns}:${port}`;
+      if (dns) return servesHttps(bin, dns) ? `https://${dns}` : `http://${dns}:${port}`;
     } catch {
       // tenta o proximo caminho
     }
@@ -29,6 +39,6 @@ if (!url) {
   process.exit(1);
 }
 
-console.log(`\nEscaneie no app (Configuracoes > Escanear QR do PC).\nAPI: ${url}\n`);
+console.log(`\nEscaneie no app (Configuracoes > Escanear QR).\nAPI: ${url}\n`);
 qrcode.generate(JSON.stringify({ url, token: config.apiToken }), { small: true });
 console.log("\nO QR contem o seu token. Feche este terminal depois de escanear.\n");

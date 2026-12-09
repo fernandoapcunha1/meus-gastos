@@ -10,7 +10,7 @@ const config: Config = {
   port: 0,
   apiToken: "t".repeat(40),
   dbPath: ":memory:",
-  syncIntervalHours: 0,
+  syncIntervalHours: 0, backup: { dir: "backups", keep: 30 },
   pluggy: { clientId: "id", clientSecret: "s", itemIds: ["item-1"] },
 };
 

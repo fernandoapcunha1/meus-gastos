@@ -11,6 +11,13 @@ export type Config = {
   dbPath: string;
   /** Intervalo da sincronizacao automatica em horas (0 = desligada). */
   syncIntervalHours: number;
+  /** Backup diario criptografado; desligado sem BACKUP_PASSPHRASE. */
+  backup: {
+    passphrase?: string;
+    dir: string;
+    /** Quantos backups manter (os mais antigos sao apagados). */
+    keep: number;
+  };
   pluggy: {
     clientId: string;
     clientSecret: string;
@@ -32,6 +39,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error("API_TOKEN deve ter ao menos 32 caracteres.");
   }
 
+  const passphrase = env.BACKUP_PASSPHRASE?.trim() || undefined;
+  if (passphrase && passphrase.length < 12) {
+    throw new Error("BACKUP_PASSPHRASE deve ter ao menos 12 caracteres.");
+  }
+
   return {
     // Padrao local: so aceita conexoes da propria maquina (ou da rede privada, se configurado).
     host: env.HOST?.trim() || "127.0.0.1",
@@ -39,6 +51,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     apiToken,
     dbPath: resolveDbPath(env.DB_PATH?.trim() || "data/meus-gastos.db"),
     syncIntervalHours: Number(env.SYNC_INTERVAL_HOURS ?? 6),
+    backup: {
+      passphrase,
+      dir: resolveDbPath(env.BACKUP_DIR?.trim() || "backups"),
+      keep: Number(env.BACKUP_KEEP ?? 30),
+    },
     pluggy: {
       clientId: required(env, "PLUGGY_CLIENT_ID"),
       clientSecret: required(env, "PLUGGY_CLIENT_SECRET"),
@@ -50,7 +67,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   };
 }
 
-/** Caminhos relativos sao a partir da raiz do repositorio, nao da pasta onde o comando rodou. */
+/** Caminhos relativos (banco e backups) sao a partir da raiz do repositorio, nao da pasta onde o comando rodou. */
 function resolveDbPath(path: string): string {
   return path === ":memory:" || isAbsolute(path) ? path : resolve(REPO_ROOT, path);
 }

@@ -13,7 +13,7 @@ import { createManualTransaction } from "./manual.js";
 import { syncAll } from "./sync.js";
 
 const config: Config = {
-  host: "127.0.0.1", port: 0, apiToken: "t".repeat(40), dbPath: ":memory:", syncIntervalHours: 0,
+  host: "127.0.0.1", port: 0, apiToken: "t".repeat(40), dbPath: ":memory:", syncIntervalHours: 0, backup: { dir: "backups", keep: 30 },
   pluggy: { clientId: "id", clientSecret: "s", itemIds: ["item-1"] },
 };
 const auth = { authorization: `Bearer ${config.apiToken}` };
