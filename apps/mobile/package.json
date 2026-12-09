@@ -6,7 +6,7 @@
     "start": "expo start",
     "android": "expo start --android",
     "typecheck": "tsc --noEmit",
-    "update": "npx eas-cli@latest update --channel preview --platform android --message"
+    "update": "npx eas-cli@latest update --channel preview --environment preview --platform android --message"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
