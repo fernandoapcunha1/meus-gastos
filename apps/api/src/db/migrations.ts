@@ -104,4 +104,12 @@ export const migrations: string[] = [
   );
   CREATE INDEX investments_item ON investments (item_id);
   `,
+
+  /* 4: instituicao de cada conexao e dados do cartao */ `
+  ALTER TABLE items ADD COLUMN institution TEXT;
+  ALTER TABLE accounts ADD COLUMN credit_limit_cents INTEGER;
+  ALTER TABLE accounts ADD COLUMN available_limit_cents INTEGER;
+  ALTER TABLE accounts ADD COLUMN due_date TEXT;
+  ALTER TABLE accounts ADD COLUMN brand TEXT;
+  `,
 ];

@@ -16,6 +16,14 @@ export type PluggyAccount = {
   marketingName?: string | null;
   balance: number;
   currencyCode: string;
+  creditData?: {
+    brand?: string | null;
+    level?: string | null;
+    creditLimit?: number | null;
+    availableCreditLimit?: number | null;
+    /** Vencimento da fatura atual (ISO). */
+    balanceDueDate?: string | null;
+  } | null;
 };
 
 export type PluggyTransaction = {

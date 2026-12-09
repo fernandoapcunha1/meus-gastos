@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, font, spacing } from "../theme";
 
 /** Tela padrao: area segura, titulo e conteudo rolavel. */
-export function Screen({ title, subtitle, right, children, scroll = true }: {
+export function Screen({ title, subtitle, right, children, scroll = true, refreshing, onRefresh }: {
   title: string; subtitle?: string; right?: ReactNode; children: ReactNode; scroll?: boolean;
+  /** Puxar para atualizar. */
+  refreshing?: boolean; onRefresh?: () => void;
 }) {
   const header = (
     <View style={styles.header}>
@@ -19,7 +21,15 @@ export function Screen({ title, subtitle, right, children, scroll = true }: {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            onRefresh ? (
+              <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+            ) : undefined
+          }
+        >
           {header}
           {children}
         </ScrollView>

@@ -1,10 +1,12 @@
+import { categoryLabel } from "@meus-gastos/shared";
 import { useMemo, useState } from "react";
-import { ScrollView, SectionList, StyleSheet, Text, TextInput, View } from "react-native";
+import { RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useAccounts, useTransactions } from "../../src/api/hooks";
+import { ErrorState, Loading } from "../../src/components/states";
 import { Chip, Divider, TransactionRow, type IconName } from "../../src/components/ui";
-import { accounts, categoryIcon, institutionColor, transactions } from "../../src/data/mock";
-import { benefits, useVales } from "../../src/data/vales";
 import { dayLabel, money } from "../../src/format";
+import { accountColor, accountLabel, categoryIcon } from "../../src/present";
 import { colors, font, radius, spacing } from "../../src/theme";
 
 type Filter = "todas" | "bradesco" | "nubank" | "cartoes" | "vales";
@@ -17,56 +19,53 @@ const filters: { id: Filter; label: string }[] = [
   { id: "vales", label: "Vales" },
 ];
 
-/** Linha unificada: transacoes dos bancos + gastos dos vales. */
+const DAYS = 90;
+
 type Row = {
   id: string; date: string; title: string; subtitle: string; amount: number;
-  icon: IconName; color: string; badge?: string; source: Filter[];
+  icon: IconName; color: string; badge?: string; filters: Filter[];
 };
 
 export default function Transacoes() {
-  const vales = useVales();
   const [filter, setFilter] = useState<Filter>("todas");
   const [search, setSearch] = useState("");
+  const from = useMemo(() => new Date(Date.now() - DAYS * 864e5).toISOString().slice(0, 10), []);
+  const accounts = useAccounts();
+  const txs = useTransactions({ from, limit: 5000 });
 
   const rows = useMemo<Row[]>(() => {
-    const accountById = Object.fromEntries(accounts.map((a) => [a.id, a]));
-    const bank: Row[] = transactions.map((t) => {
-      const acc = accountById[t.accountId];
+    if (!accounts.data || !txs.data) return [];
+    const byId = Object.fromEntries(accounts.data.map((a) => [a.id, a]));
+    return txs.data.map((t) => {
+      const acc = byId[t.accountId];
       const extras = [
         t.installment ? `${t.installment.number}/${t.installment.total}` : null,
         t.originalCurrency ? `${t.originalCurrency} ${Math.abs(t.originalAmount ?? 0).toFixed(2)}` : null,
       ].filter(Boolean);
+      const tags: Filter[] = ["todas"];
+      if (acc?.institution === "Bradesco") tags.push("bradesco");
+      if (acc?.institution === "Nubank") tags.push("nubank");
+      if (acc?.kind === "CREDIT") tags.push("cartoes");
+      if (acc?.kind === "BENEFIT") tags.push("vales");
       return {
         id: t.id,
         date: t.date,
         title: t.description,
-        subtitle: [acc.name, t.category, ...extras].filter(Boolean).join(" · "),
+        subtitle: [accountLabel(acc), t.category ? categoryLabel(t.category) : null, ...extras].filter(Boolean).join(" · "),
         amount: t.amount,
-        icon: (categoryIcon[t.category ?? ""] ?? "pricetag-outline") as IconName,
-        color: institutionColor[acc.institution],
+        icon: categoryIcon(t.category ?? (acc?.kind === "BENEFIT" ? "Vales" : null)),
+        color: accountColor(acc),
         badge: t.status === "PENDING" ? "pendente" : undefined,
-        source: ["todas", acc.institution, ...(acc.kind === "CREDIT" ? (["cartoes"] as const) : [])],
+        filters: tags,
       };
     });
-    const vale: Row[] = vales.entries.map((e) => {
-      const b = benefits.find((x) => x.id === e.benefitId)!;
-      return {
-        id: e.id,
-        date: e.date,
-        title: e.description,
-        subtitle: b.name,
-        amount: e.kind === "credit" ? e.amount : -e.amount,
-        icon: b.icon as IconName,
-        color: b.color,
-        source: ["todas", "vales"],
-      };
-    });
-    return [...bank, ...vale].sort((a, b) => b.date.localeCompare(a.date));
-  }, [vales.entries]);
+  }, [accounts.data, txs.data]);
 
   const sections = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const visible = rows.filter((r) => r.source.includes(filter) && (!q || r.title.toLowerCase().includes(q)));
+    const visible = rows.filter(
+      (r) => r.filters.includes(filter) && (!q || r.title.toLowerCase().includes(q) || r.subtitle.toLowerCase().includes(q)),
+    );
     const groups = new Map<string, Row[]>();
     for (const r of visible) {
       const key = dayLabel(r.date);
@@ -78,6 +77,12 @@ export default function Transacoes() {
       data,
     }));
   }, [rows, filter, search]);
+
+  const error = accounts.error ?? txs.error;
+  const refresh = () => {
+    void accounts.refetch();
+    void txs.refetch();
+  };
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -96,38 +101,48 @@ export default function Transacoes() {
           ))}
         </ScrollView>
       </View>
-      <SectionList
-        sections={sections}
-        keyExtractor={(r) => r.id}
-        contentContainerStyle={styles.list}
-        stickySectionHeadersEnabled={false}
-        renderSectionHeader={({ section }) => (
-          <View style={styles.dayHeader}>
-            <Text style={styles.dayTitle}>{section.title}</Text>
-            <Text style={styles.dayTotal}>{money(section.total, { signed: true })}</Text>
-          </View>
-        )}
-        renderItem={({ item, index, section }) => (
-          <View
-            style={[
-              styles.item,
-              index === 0 && { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
-              index === section.data.length - 1 && { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
-            ]}
-          >
-            {index > 0 ? <Divider /> : null}
-            <TransactionRow
-              icon={item.icon}
-              iconColor={item.color}
-              title={item.title}
-              subtitle={item.subtitle}
-              amount={item.amount}
-              badge={item.badge}
-            />
-          </View>
-        )}
-        ListEmptyComponent={<Text style={styles.empty}>Nenhuma transacao encontrada.</Text>}
-      />
+      {error ? (
+        <ErrorState error={error} onRetry={refresh} />
+      ) : !txs.data || !accounts.data ? (
+        <Loading />
+      ) : (
+        <SectionList
+          sections={sections}
+          keyExtractor={(r) => r.id}
+          contentContainerStyle={styles.list}
+          stickySectionHeadersEnabled={false}
+          initialNumToRender={20}
+          refreshControl={
+            <RefreshControl refreshing={txs.isRefetching} onRefresh={refresh} colors={[colors.primary]} />
+          }
+          renderSectionHeader={({ section }) => (
+            <View style={styles.dayHeader}>
+              <Text style={styles.dayTitle}>{section.title}</Text>
+              <Text style={styles.dayTotal}>{money(section.total, { signed: true })}</Text>
+            </View>
+          )}
+          renderItem={({ item, index, section }) => (
+            <View
+              style={[
+                styles.item,
+                index === 0 && { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+                index === section.data.length - 1 && { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
+              ]}
+            >
+              {index > 0 ? <Divider /> : null}
+              <TransactionRow
+                icon={item.icon}
+                iconColor={item.color}
+                title={item.title}
+                subtitle={item.subtitle}
+                amount={item.amount}
+                badge={item.badge}
+              />
+            </View>
+          )}
+          ListEmptyComponent={<Text style={styles.empty}>Nenhuma transacao nos ultimos {DAYS} dias.</Text>}
+        />
+      )}
     </SafeAreaView>
   );
 }

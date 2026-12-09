@@ -2,7 +2,9 @@ import type { SyncResult } from "@meus-gastos/shared";
 import { inTransaction } from "./db/database.js";
 import type { Repository } from "./db/repository.js";
 import type { PluggyClient } from "./pluggy/client.js";
-import { toAccountRow, toInvestmentRow, toItemRow, toTransactionRow } from "./pluggy/mappers.js";
+import {
+  detectInstitution, toAccountRow, toInvestmentRow, toItemRow, toTransactionRow,
+} from "./pluggy/mappers.js";
 
 /**
  * Quantos dias antes da ultima sincronizacao buscamos de novo.
@@ -39,7 +41,7 @@ export async function syncAll({ pluggy, repo, itemIds, now = () => new Date() }:
     const investments = await pluggy.listInvestments(itemId);
 
     inTransaction(repo.db, () => {
-      repo.upsertItem(toItemRow(item, startedAt));
+      repo.upsertItem(toItemRow(item, startedAt, detectInstitution(accounts)));
       for (const account of accounts) repo.upsertAccount(toAccountRow(account, startedAt));
       // Investimentos sao poucos: guardamos sempre o retrato completo e atual.
       repo.replaceInvestments(itemId, investments.map((i) => toInvestmentRow(i, startedAt)));

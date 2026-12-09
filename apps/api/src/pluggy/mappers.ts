@@ -16,13 +16,25 @@ export function toItemStatus(item: PluggyItem): ItemStatus {
   };
 }
 
-export function toItemRow(item: PluggyItem, syncedAt: string): ItemRow {
+/**
+ * Pelo MeuPluggy todas as conexoes tem o mesmo conector ("MeuPluggy"),
+ * entao identificamos o banco pelos nomes das contas.
+ */
+export function detectInstitution(accounts: PluggyAccount[]): string | null {
+  const names = accounts.map((a) => `${a.name} ${a.marketingName ?? ""}`).join(" ").toLowerCase();
+  if (names.includes("bradesco")) return "Bradesco";
+  if (names.includes("nu pagamentos") || names.includes("nubank")) return "Nubank";
+  return null;
+}
+
+export function toItemRow(item: PluggyItem, syncedAt: string, institution: string | null = null): ItemRow {
   return {
     id: item.id,
     connector: item.connector.name,
     status: item.status,
     last_updated_at: item.lastUpdatedAt ?? null,
     synced_at: syncedAt,
+    institution: institution ?? item.connector.name,
   };
 }
 
@@ -37,7 +49,15 @@ export function toAccountRow(account: PluggyAccount, syncedAt: string): AccountR
     currency: account.currencyCode,
     synced_at: syncedAt,
     source: "pluggy",
+    credit_limit_cents: cents(account.creditData?.creditLimit),
+    available_limit_cents: cents(account.creditData?.availableCreditLimit),
+    due_date: account.creditData?.balanceDueDate ?? null,
+    brand: account.creditData?.brand ?? null,
   };
+}
+
+function cents(value: number | null | undefined): number | null {
+  return value != null ? toCents(value) : null;
 }
 
 /**

@@ -1,34 +1,49 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useAccounts, useTransactions } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
-import { Card, Divider, SectionHeader, TransactionRow, type IconName } from "../../src/components/ui";
-import { accounts, categoryIcon, institutionColor, transactions } from "../../src/data/mock";
-import { dayLabel, money } from "../../src/format";
+import { ErrorState, Loading } from "../../src/components/states";
+import { Card, Divider, SectionHeader, TransactionRow } from "../../src/components/ui";
+import { dayLabel, fullDate, money } from "../../src/format";
+import { accountColor, accountLabel, categoryIcon } from "../../src/present";
 import { colors, radius, spacing } from "../../src/theme";
 
+const DAYS = 45;
+
 export default function Cartoes() {
-  const cards = accounts.filter((a) => a.kind === "CREDIT");
-  const [selectedId, setSelectedId] = useState(cards[0]?.id);
+  const accounts = useAccounts();
+  const cards = (accounts.data ?? []).filter((a) => a.kind === "CREDIT");
+  const [selectedId, setSelectedId] = useState<string>();
   const card = cards.find((c) => c.id === selectedId) ?? cards[0];
-  const txs = transactions.filter((t) => t.accountId === card.id);
-  const installments = txs.filter((t) => t.installment);
-  const used = card.limit ? Math.min(card.balance / card.limit, 1) : 0;
+  const from = useMemo(() => new Date(Date.now() - DAYS * 864e5).toISOString().slice(0, 10), []);
+  const txs = useTransactions({ accountId: card?.id, from, limit: 1000 });
+
+  const refresh = () => {
+    void accounts.refetch();
+    void txs.refetch();
+  };
+  const error = accounts.error ?? txs.error;
+  if (error) return <Screen title="Cartoes"><ErrorState error={error} onRetry={refresh} /></Screen>;
+  if (!accounts.data) return <Screen title="Cartoes"><Loading /></Screen>;
+  if (!card) return <Screen title="Cartoes"><Text style={styles.hint}>Nenhum cartao encontrado.</Text></Screen>;
+
+  const color = accountColor(card);
+  const used = card.creditLimit != null && card.availableLimit != null ? card.creditLimit - card.availableLimit : undefined;
+  const usedPct = used != null && card.creditLimit ? Math.min(Math.max(used / card.creditLimit, 0), 1) : 0;
+  const list = txs.data ?? [];
+  const installments = list.filter((t) => t.installment && t.installment.total > 1);
 
   return (
-    <Screen title="Cartoes">
+    <Screen title="Cartoes" refreshing={accounts.isRefetching || txs.isRefetching} onRefresh={refresh}>
       <View style={styles.selector}>
         {cards.map((c) => (
           <Pressable
             key={c.id}
             onPress={() => setSelectedId(c.id)}
-            style={[
-              styles.cardVisual,
-              { backgroundColor: institutionColor[c.institution] },
-              c.id !== card.id && styles.cardInactive,
-            ]}
+            style={[styles.cardVisual, { backgroundColor: accountColor(c) }, c.id !== card.id && styles.cardInactive]}
           >
-            <Text style={styles.cardBrand}>{c.institution === "nubank" ? "Nubank" : "Bradesco"}</Text>
-            <Text style={styles.cardName} numberOfLines={1}>{c.name}</Text>
+            <Text style={styles.cardBrand}>{c.institution}</Text>
+            <Text style={styles.cardName} numberOfLines={1}>{[accountLabel(c), c.brand].filter(Boolean).join(" · ")}</Text>
             <Text style={styles.cardLabel}>Fatura atual</Text>
             <Text style={styles.cardValue}>{money(c.balance)}</Text>
           </Pressable>
@@ -36,21 +51,25 @@ export default function Cartoes() {
       </View>
 
       <Card style={{ marginTop: spacing.lg, gap: spacing.md }}>
+        {card.creditLimit != null ? (
+          <>
+            <View style={styles.rowBetween}>
+              <Text style={styles.label}>Limite usado</Text>
+              <Text style={styles.value}>{Math.round(usedPct * 100)}%</Text>
+            </View>
+            <View style={styles.barTrack}>
+              <View style={[styles.barFill, { width: `${usedPct * 100}%`, backgroundColor: color }]} />
+            </View>
+            <View style={styles.rowBetween}>
+              <Text style={styles.hint}>Disponivel {money(card.availableLimit ?? 0)}</Text>
+              <Text style={styles.hint}>Limite {money(card.creditLimit)}</Text>
+            </View>
+            <Divider />
+          </>
+        ) : null}
         <View style={styles.rowBetween}>
-          <Text style={styles.label}>Limite usado</Text>
-          <Text style={styles.value}>{Math.round(used * 100)}%</Text>
-        </View>
-        <View style={styles.barTrack}>
-          <View style={[styles.barFill, { width: `${used * 100}%`, backgroundColor: institutionColor[card.institution] }]} />
-        </View>
-        <View style={styles.rowBetween}>
-          <Text style={styles.hint}>Disponivel {money((card.limit ?? 0) - card.balance)}</Text>
-          <Text style={styles.hint}>Limite {money(card.limit ?? 0)}</Text>
-        </View>
-        <Divider />
-        <View style={styles.rowBetween}>
-          <Text style={styles.label}>Vencimento</Text>
-          <Text style={styles.value}>dia {card.dueDay}</Text>
+          <Text style={styles.label}>Vencimento da fatura</Text>
+          <Text style={styles.value}>{card.dueDate ? fullDate(card.dueDate) : "-"}</Text>
         </View>
       </Card>
 
@@ -63,7 +82,7 @@ export default function Cartoes() {
                 {i > 0 ? <Divider /> : null}
                 <TransactionRow
                   icon="layers-outline"
-                  iconColor={institutionColor[card.institution]}
+                  iconColor={color}
                   title={t.description}
                   subtitle={`Parcela ${t.installment!.number} de ${t.installment!.total} · faltam ${t.installment!.total - t.installment!.number}`}
                   amount={t.amount}
@@ -74,22 +93,27 @@ export default function Cartoes() {
         </>
       ) : null}
 
-      <SectionHeader title="Lancamentos da fatura" />
-      <Card style={{ paddingVertical: spacing.xs }}>
-        {txs.map((t, i) => (
-          <View key={t.id}>
-            {i > 0 ? <Divider /> : null}
-            <TransactionRow
-              icon={(categoryIcon[t.category ?? ""] ?? "pricetag-outline") as IconName}
-              iconColor={institutionColor[card.institution]}
-              title={t.description}
-              subtitle={dayLabel(t.date)}
-              amount={t.amount}
-              badge={t.status === "PENDING" ? "pendente" : undefined}
-            />
-          </View>
-        ))}
-      </Card>
+      <SectionHeader title={`Lancamentos (${DAYS} dias)`} />
+      {!txs.data ? (
+        <Loading />
+      ) : (
+        <Card style={{ paddingVertical: spacing.xs }}>
+          {list.length === 0 ? <Text style={[styles.hint, { padding: spacing.lg }]}>Nenhum lancamento.</Text> : null}
+          {list.map((t, i) => (
+            <View key={t.id}>
+              {i > 0 ? <Divider /> : null}
+              <TransactionRow
+                icon={categoryIcon(t.category)}
+                iconColor={color}
+                title={t.description}
+                subtitle={[dayLabel(t.date), t.originalCurrency ? `${t.originalCurrency} ${Math.abs(t.originalAmount ?? 0).toFixed(2)}` : null].filter(Boolean).join(" · ")}
+                amount={t.amount}
+                badge={t.status === "PENDING" ? "pendente" : undefined}
+              />
+            </View>
+          ))}
+        </Card>
+      )}
     </Screen>
   );
 }

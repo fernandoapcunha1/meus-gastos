@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PluggyClient, PluggyError } from "./client.js";
+import { detectInstitution } from "./mappers.js";
+import type { PluggyAccount } from "./types.js";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -67,5 +69,15 @@ describe("PluggyClient", () => {
     );
     await expect(client.getItem("x")).rejects.toThrow(PluggyError);
     await expect(client.getItem("x")).rejects.not.toThrow(/dado/);
+  });
+});
+
+describe("detectInstitution", () => {
+  const acc = (name: string, marketingName?: string) =>
+    ({ id: "x", itemId: "i", type: "BANK", name, marketingName, balance: 0, currencyCode: "BRL" }) as PluggyAccount;
+  it("identifica pelo nome das contas", () => {
+    expect(detectInstitution([acc("Banco Bradesco"), acc("VISA SIGNATURE")])).toBe("Bradesco");
+    expect(detectInstitution([acc("Nu Pagamentos S.A. - Instituicao de Pagamento"), acc("platinum")])).toBe("Nubank");
+    expect(detectInstitution([acc("Outro banco")])).toBeNull();
   });
 });

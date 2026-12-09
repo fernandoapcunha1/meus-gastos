@@ -24,6 +24,7 @@ Preencha no `.env`: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID
 ```powershell
 npm run pluggy:check       # testa a conexao com os bancos
 npm run sync               # sincroniza a Pluggy com o banco local (data/meus-gastos.db)
+npm run pair               # QR code para configurar o app (endereco da API + token)
 npm run dev:api            # API em http://127.0.0.1:3000
 npm run dev:mobile         # app
 npm test
@@ -37,6 +38,7 @@ npm run typecheck
 | `GET /health` | nao | status da API |
 | `GET /api/items` | sim | conexoes e status (direto da Pluggy) |
 | `GET /api/accounts` | sim | contas e cartoes (do banco local) |
+| `GET /api/summary?month=yyyy-mm` | sim | resumo do mes: entradas, gastos por categoria, investido, saldo em conta |
 | `GET /api/investments?all=` | sim | investimentos ativos (do banco local); `all=true` inclui os resgatados |
 | `GET /api/transactions?accountId=&from=&to=&limit=` | sim | transacoes do banco local, mais recentes primeiro; todos os filtros opcionais |
 | `POST /api/sync` | sim | sincroniza agora e retorna as contagens |
@@ -51,6 +53,15 @@ Exemplo de corpo para lancar um gasto no vale refeicao:
 
 A API tambem sincroniza sozinha ao iniciar e a cada `SYNC_INTERVAL_HOURS` (padrao 6).
 
+## Usar no celular (Tailscale)
+
+1. Tailscale instalado e logado na mesma conta no PC e no celular.
+2. Uma vez no PC: `tailscale serve --bg --http=3000 http://127.0.0.1:3000`
+   (publica a API so dentro da sua rede Tailscale; desfazer: `tailscale serve reset`).
+3. `npm run dev:api` e `npm run dev:mobile` (terminais separados); abra no Expo Go.
+4. No primeiro uso o app pede a configuracao: rode `npm run pair` e escaneie o QR.
+   O token fica no armazenamento seguro do Android.
+
 ## Dados
 
 - Banco SQLite em `data/meus-gastos.db` (fora do Git). Valores gravados em centavos.
@@ -58,6 +69,8 @@ A API tambem sincroniza sozinha ao iniciar e a cada `SYNC_INTERVAL_HOURS` (padra
 - Compras internacionais: `amount` em reais e `originalAmount`/`originalCurrency` com o valor original.
 - Vales (Alelo Refeicao e Alimentacao) sao contas `BENEFIT` com lancamentos manuais
   (`source: "manual"`); o saldo e a soma dos lancamentos e a sync da Pluggy nunca mexe neles.
+- Totais do mes ignoram movimentacoes internas (aplicacoes, pagamento de fatura,
+  transferencia entre contas proprias); estorno no cartao abate dos gastos.
 - Sincronizacao incremental: a primeira busca todo o historico; as seguintes, os ultimos 30 dias
   desde a ultima sync. Regravar a mesma transacao atualiza, nunca duplica.
 

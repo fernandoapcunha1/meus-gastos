@@ -8,7 +8,8 @@
     "pluggy:check": "tsx --env-file-if-exists=../../.env scripts/pluggy-check.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "sync": "tsx --env-file-if-exists=../../.env scripts/sync.ts"
+    "sync": "tsx --env-file-if-exists=../../.env scripts/sync.ts",
+    "pair": "tsx --env-file-if-exists=../../.env scripts/pair.ts"
   },
   "dependencies": {
     "@meus-gastos/shared": "0.1.0",
@@ -16,6 +17,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/qrcode-terminal": "^0.12.2",
+    "qrcode-terminal": "^0.12.0",
     "tsx": "^4.19.2",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"

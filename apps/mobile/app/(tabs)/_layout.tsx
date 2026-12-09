@@ -1,5 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
+import { useSettings } from "../../src/api/settings";
+import { Loading } from "../../src/components/states";
 import type { IconName } from "../../src/components/ui";
 import { colors } from "../../src/theme";
 
@@ -11,6 +13,11 @@ const tabs: { name: string; title: string; icon: IconName; iconActive: IconName 
 ];
 
 export default function TabsLayout() {
+  const { loading, settings } = useSettings();
+  if (loading) return <Loading />;
+  // Primeiro uso (ou configuracao apagada): leva para a tela de configuracao.
+  if (!settings) return <Redirect href="/config" />;
+
   return (
     <Tabs
       screenOptions={{

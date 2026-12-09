@@ -6,11 +6,12 @@ import { syncAll, type SyncDeps } from "./sync.js";
 
 const bank: PluggyAccount = {
   id: "acc-bank", itemId: "item-1", type: "BANK", subtype: "CHECKING_ACCOUNT",
-  name: "Conta", balance: 1234.56, currencyCode: "BRL",
+  name: "Banco Bradesco", balance: 1234.56, currencyCode: "BRL",
 };
 const card: PluggyAccount = {
   id: "acc-card", itemId: "item-1", type: "CREDIT", subtype: "CREDIT_CARD",
   name: "Cartao", marketingName: "Platinum", balance: 500, currencyCode: "BRL",
+  creditData: { brand: "VISA", creditLimit: 8000, availableCreditLimit: 7500.5, balanceDueDate: "2026-12-10T00:00:00.000Z" },
 };
 
 function tx(p: Partial<PluggyTransaction> & Pick<PluggyTransaction, "id" | "accountId">): PluggyTransaction {
@@ -101,8 +102,12 @@ describe("syncAll", () => {
     await run();
     expect(repo.listAccounts().filter((a) => a.source === "pluggy")).toEqual([
       expect.objectContaining({ id: "acc-bank", balance: 1234.56, lastSyncedAt: "2026-12-08T12:00:00.000Z" }),
-      expect.objectContaining({ id: "acc-card", name: "Platinum", kind: "CREDIT" }),
+      expect.objectContaining({
+        id: "acc-card", name: "Platinum", kind: "CREDIT", institution: "Bradesco",
+        creditLimit: 8000, availableLimit: 7500.5, dueDate: "2026-12-10T00:00:00.000Z", brand: "VISA",
+      }),
     ]);
+    expect(repo.listAccounts().find((a) => a.kind === "BENEFIT")?.institution).toBe("Alelo");
   });
 });
 

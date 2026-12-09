@@ -1,4 +1,8 @@
-import type { Account, AccountKind, Investment, Source, Transaction, TransactionStatus } from "@meus-gastos/shared";
+import {
+  INTERNAL_CATEGORIES,
+  type Account, type AccountKind, type Investment, type MonthSummary, type Source,
+  type Transaction, type TransactionStatus,
+} from "@meus-gastos/shared";
 import type { Db } from "./database.js";
 
 export type ItemRow = {
@@ -7,6 +11,7 @@ export type ItemRow = {
   status: string;
   last_updated_at: string | null;
   synced_at: string;
+  institution: string | null;
 };
 
 export type AccountRow = {
@@ -19,6 +24,10 @@ export type AccountRow = {
   currency: string;
   synced_at: string;
   source: Source;
+  credit_limit_cents: number | null;
+  available_limit_cents: number | null;
+  due_date: string | null;
+  brand: string | null;
 };
 
 export type TransactionRow = {
@@ -76,9 +85,10 @@ function upsertSql(table: string, columns: string[]): string {
     ON CONFLICT(id) DO UPDATE SET ${updates.join(", ")}`;
 }
 
-const ITEM_COLUMNS = ["id", "connector", "status", "last_updated_at", "synced_at"];
+const ITEM_COLUMNS = ["id", "connector", "status", "last_updated_at", "synced_at", "institution"];
 const ACCOUNT_COLUMNS = [
   "id", "item_id", "kind", "subtype", "name", "balance_cents", "currency", "synced_at", "source",
+  "credit_limit_cents", "available_limit_cents", "due_date", "brand",
 ];
 const INVESTMENT_COLUMNS = [
   "id", "item_id", "name", "type", "subtype", "status", "balance_cents", "gross_cents",
@@ -142,12 +152,14 @@ export class Repository {
   /** Por padrao so os ativos (saldo > 0); `all` inclui os resgatados. */
   listInvestments({ all = false } = {}): Investment[] {
     const rows = this.db
-      .prepare(`SELECT * FROM investments ${all ? "" : "WHERE balance_cents > 0"}
-        ORDER BY balance_cents DESC, name`)
-      .all() as InvestmentRow[];
+      .prepare(`SELECT v.*, i.institution FROM investments v LEFT JOIN items i ON i.id = v.item_id
+        ${all ? "" : "WHERE v.balance_cents > 0"}
+        ORDER BY v.balance_cents DESC, v.name`)
+      .all() as (InvestmentRow & { institution: string | null })[];
     return rows.map((r) => ({
       id: r.id,
       itemId: r.item_id,
+      institution: r.institution ?? undefined,
       name: r.name,
       type: r.type,
       subtype: r.subtype ?? undefined,
@@ -160,6 +172,53 @@ export class Repository {
       rateType: r.rate_type ?? undefined,
       dueDate: r.due_date ?? undefined,
     }));
+  }
+
+  /**
+   * Resumo do mes (yyyy-mm):
+   * - gastos = saidas de contas, cartoes e vales; estornos no cartao abatem os gastos;
+   * - entradas = so dinheiro entrando nas contas (credito de vale nao conta);
+   * - movimentacoes internas (INTERNAL_CATEGORIES) ficam fora dos dois.
+   */
+  monthSummary(month: string): MonthSummary {
+    const rows = this.db
+      .prepare(`SELECT t.amount_cents, t.category, a.kind FROM transactions t
+        JOIN accounts a ON a.id = t.account_id
+        WHERE substr(t.date, 1, 7) = :month`)
+      .all({ month }) as { amount_cents: number; category: string | null; kind: AccountKind }[];
+
+    let incomeCents = 0;
+    const byCategory = new Map<string, number>();
+    for (const r of rows) {
+      if (r.category && INTERNAL_CATEGORIES.has(r.category)) continue;
+      if (r.amount_cents > 0 && r.kind === "BANK") {
+        incomeCents += r.amount_cents;
+        continue;
+      }
+      if (r.amount_cents > 0 && r.kind === "BENEFIT") continue;
+      // Saida (negativa) soma ao gasto; estorno no cartao (positivo) abate.
+      const key = r.category ?? (r.kind === "BENEFIT" ? "Vales" : "Outros");
+      byCategory.set(key, (byCategory.get(key) ?? 0) - r.amount_cents);
+    }
+
+    const categories = [...byCategory.entries()]
+      .filter(([, cents]) => cents > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([category, cents]) => ({ category, total: cents / 100 }));
+    const totals = this.db
+      .prepare(`SELECT
+          (SELECT COALESCE(SUM(balance_cents), 0) FROM investments WHERE balance_cents > 0) AS invested,
+          (SELECT COALESCE(SUM(balance_cents), 0) FROM accounts WHERE kind = 'BANK') AS bank`)
+      .get() as { invested: number; bank: number };
+
+    return {
+      month,
+      income: incomeCents / 100,
+      expenses: categories.reduce((s, c) => s + Math.round(c.total * 100), 0) / 100,
+      byCategory: categories,
+      invested: totals.invested / 100,
+      bankBalance: totals.bank / 100,
+    };
   }
 
   getLastSync(accountId: string): string | undefined {
@@ -207,22 +266,31 @@ export class Repository {
     // Vales (BENEFIT) nao tem saldo informado: o saldo e a soma dos lancamentos.
     const rows = this.db
       .prepare(`SELECT a.*, s.last_synced_at,
+          COALESCE(i.institution, CASE WHEN a.kind = 'BENEFIT' THEN 'Alelo' END) AS institution,
           CASE WHEN a.kind = 'BENEFIT'
             THEN (SELECT COALESCE(SUM(t.amount_cents), 0) FROM transactions t WHERE t.account_id = a.id)
             ELSE a.balance_cents END AS computed_balance_cents
         FROM accounts a
         LEFT JOIN sync_state s ON s.account_id = a.id
+        LEFT JOIN items i ON i.id = a.item_id
         ORDER BY CASE a.kind WHEN 'BANK' THEN 1 WHEN 'CREDIT' THEN 2 ELSE 3 END, a.name`)
-      .all() as (AccountRow & { last_synced_at: string | null; computed_balance_cents: number })[];
+      .all() as (AccountRow & {
+        last_synced_at: string | null; computed_balance_cents: number; institution: string | null;
+      })[];
     return rows.map((r) => ({
       id: r.id,
       itemId: r.item_id ?? "",
+      institution: r.institution ?? undefined,
       kind: r.kind,
       subtype: r.subtype ?? undefined,
       name: r.name,
       balance: r.computed_balance_cents / 100,
       currency: r.currency,
       source: r.source,
+      creditLimit: r.credit_limit_cents != null ? r.credit_limit_cents / 100 : undefined,
+      availableLimit: r.available_limit_cents != null ? r.available_limit_cents / 100 : undefined,
+      dueDate: r.due_date ?? undefined,
+      brand: r.brand ?? undefined,
       lastSyncedAt: r.last_synced_at ?? undefined,
     }));
   }

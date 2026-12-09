@@ -9,6 +9,7 @@ import { openDatabase } from "./db/database.js";
 import { migrations } from "./db/migrations.js";
 import { Repository } from "./db/repository.js";
 import type { PluggyClient } from "./pluggy/client.js";
+import { createManualTransaction } from "./manual.js";
 import { syncAll } from "./sync.js";
 
 const config: Config = {
@@ -110,6 +111,47 @@ describe("vales (lancamentos manuais)", () => {
     expect(repo.listAccounts().filter((a) => a.kind === "BENEFIT")).toHaveLength(2);
   });
 });
+
+describe("resumo do mes", () => {
+  it("ignora movimentacoes internas, abate estorno e inclui vales nos gastos", async () => {
+    const repo = new Repository(openDatabase(":memory:"));
+    await syncAll({
+      repo, itemIds: ["item-1"],
+      pluggy: {
+        ...fakePluggy,
+        listAccounts: async () => [
+          { id: "acc-bank", itemId: "item-1", type: "BANK", name: "Banco Bradesco", balance: 100, currencyCode: "BRL" },
+          { id: "acc-card", itemId: "item-1", type: "CREDIT", name: "Visa", balance: 0, currencyCode: "BRL" },
+        ],
+        listTransactions: async (accountId: string) => {
+          const t = (id: string, amount: number, category: string, date = "2026-12-05T10:00:00.000Z") =>
+            ({ id, accountId, description: id, amount, currencyCode: "BRL", date, category });
+          return accountId === "acc-bank"
+            ? [t("salario", 5000, "Salary"), t("aplicacao", -3000, "Investments"), t("fatura", -800, "Credit card payment"),
+               t("mercado", -200, "Groceries"), t("mes-passado", -999, "Groceries", "2026-11-30T10:00:00.000Z")]
+            // No cartao a Pluggy manda compra positiva; o sync inverte.
+            : [t("uber", 30, "Taxi and ride-hailing"), t("estorno", -10, "Taxi and ride-hailing"), t("pgto", -800, "Credit card payment")];
+        },
+      } as unknown as PluggyClient,
+    });
+    createManualTransactionForTest(repo);
+
+    const s = repo.monthSummary("2026-12");
+    expect(s.income).toBe(5000);
+    expect(s.expenses).toBe(200 + 20 + 40);
+    expect(s.byCategory).toEqual([
+      { category: "Groceries", total: 200 },
+      { category: "Vales", total: 40 },
+      { category: "Taxi and ride-hailing", total: 20 },
+    ]);
+    expect(s.bankBalance).toBe(100);
+  });
+});
+
+function createManualTransactionForTest(repo: Repository) {
+  createManualTransaction(repo, { accountId: "vale-refeicao", kind: "credit", amount: 880, date: "2026-12-01", description: "Beneficio" });
+  createManualTransaction(repo, { accountId: "vale-refeicao", kind: "expense", amount: 40, date: "2026-12-02", description: "Almoco" });
+}
 
 describe("migration 2 em banco existente", () => {
   let dir: string | undefined;

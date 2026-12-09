@@ -1,63 +1,99 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import type { Transaction } from "@meus-gastos/shared";
 import { useRouter } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useAccounts, useDeleteManual, useTransactions } from "../../src/api/hooks";
 import { Screen } from "../../src/components/Screen";
+import { ErrorState, Loading } from "../../src/components/states";
 import { Card, Divider, IconBubble, SectionHeader, TransactionRow, type IconName } from "../../src/components/ui";
-import { benefits, useVales, type BenefitId } from "../../src/data/vales";
 import { dayLabel, money } from "../../src/format";
+import { accountColor, accountLabel, VALE_IDS } from "../../src/present";
 import { colors, radius, spacing } from "../../src/theme";
+
+const ICONS: Record<string, IconName> = {
+  [VALE_IDS.refeicao]: "restaurant-outline",
+  [VALE_IDS.alimentacao]: "cart-outline",
+};
+
+function spentThisMonth(txs: Transaction[]): number {
+  const month = new Date().toISOString().slice(0, 7);
+  return txs.filter((t) => t.amount < 0 && t.date.startsWith(month)).reduce((s, t) => s - t.amount, 0);
+}
 
 export default function Vales() {
   const router = useRouter();
-  const vales = useVales();
+  const accounts = useAccounts();
+  const refeicao = useTransactions({ accountId: VALE_IDS.refeicao, limit: 200 });
+  const alimentacao = useTransactions({ accountId: VALE_IDS.alimentacao, limit: 200 });
+  const remove = useDeleteManual();
 
-  const open = (benefitId: BenefitId, kind: "credit" | "expense") =>
-    router.push({ pathname: "/novo-vale", params: { benefitId, kind } });
+  const refresh = () => [accounts, refeicao, alimentacao].forEach((q) => void q.refetch());
+  const error = accounts.error ?? refeicao.error ?? alimentacao.error;
+  if (error) return <Screen title="Vales"><ErrorState error={error} onRetry={refresh} /></Screen>;
+  if (!accounts.data || !refeicao.data || !alimentacao.data) return <Screen title="Vales"><Loading /></Screen>;
 
-  const confirmRemove = (id: string, description: string) =>
-    Alert.alert("Apagar lancamento?", description, [
+  const vales = accounts.data.filter((a) => a.kind === "BENEFIT");
+  const byVale: Record<string, Transaction[]> = {
+    [VALE_IDS.refeicao]: refeicao.data,
+    [VALE_IDS.alimentacao]: alimentacao.data,
+  };
+  const entries = [...refeicao.data, ...alimentacao.data].sort((a, b) => b.date.localeCompare(a.date));
+  const accountById = Object.fromEntries(vales.map((a) => [a.id, a]));
+
+  const open = (accountId: string, kind: "credit" | "expense") =>
+    router.push({ pathname: "/novo-vale", params: { accountId, kind } });
+
+  const confirmRemove = (t: Transaction) =>
+    Alert.alert("Apagar lancamento?", `${t.description} · ${money(t.amount)}`, [
       { text: "Cancelar", style: "cancel" },
-      { text: "Apagar", style: "destructive", onPress: () => vales.remove(id) },
+      {
+        text: "Apagar",
+        style: "destructive",
+        onPress: () => remove.mutate(t.id, { onError: (e) => Alert.alert("Nao apagou", e.message) }),
+      },
     ]);
 
   return (
-    <Screen title="Vales">
-      {benefits.map((b) => (
-        <Card key={b.id} style={styles.benefit}>
-          <View style={styles.benefitTop}>
-            <IconBubble name={b.icon as IconName} color={b.color} size={44} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.benefitName}>{b.name}</Text>
-              <Text style={styles.benefitHint}>Gasto no mes: {money(vales.spentThisMonth(b.id))}</Text>
+    <Screen title="Vales" refreshing={accounts.isRefetching} onRefresh={refresh}>
+      {vales.map((v) => {
+        const color = accountColor(v);
+        return (
+          <Card key={v.id} style={styles.benefit}>
+            <View style={styles.benefitTop}>
+              <IconBubble name={ICONS[v.id] ?? "ticket-outline"} color={color} size={44} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.benefitName}>{v.name}</Text>
+                <Text style={styles.benefitHint}>Gasto no mes: {money(spentThisMonth(byVale[v.id] ?? []))}</Text>
+              </View>
             </View>
-          </View>
-          <Text style={styles.balanceLabel}>Saldo</Text>
-          <Text style={[styles.balance, { color: b.color }]}>{money(vales.balance(b.id))}</Text>
-          <View style={styles.actions}>
-            <ActionButton icon="remove-circle-outline" label="Gastei" color={b.color} filled onPress={() => open(b.id, "expense")} />
-            <ActionButton icon="add-circle-outline" label="Recebi" color={b.color} onPress={() => open(b.id, "credit")} />
-          </View>
-        </Card>
-      ))}
+            <Text style={styles.balanceLabel}>Saldo</Text>
+            <Text style={[styles.balance, { color }]}>{money(v.balance)}</Text>
+            <View style={styles.actions}>
+              <ActionButton icon="remove-circle-outline" label="Gastei" color={color} filled onPress={() => open(v.id, "expense")} />
+              <ActionButton icon="add-circle-outline" label="Recebi" color={color} onPress={() => open(v.id, "credit")} />
+            </View>
+          </Card>
+        );
+      })}
 
       <SectionHeader title="Lancamentos" />
       <Text style={styles.tip}>Segure um lancamento para apagar.</Text>
       <Card style={{ paddingVertical: spacing.xs }}>
-        {vales.entries.length === 0 ? (
-          <Text style={styles.empty}>Nenhum lancamento ainda.</Text>
+        {entries.length === 0 ? (
+          <Text style={styles.empty}>Nenhum lancamento ainda. Comece pelo "Recebi" com o valor do beneficio.</Text>
         ) : (
-          vales.entries.map((e, i) => {
-            const b = benefits.find((x) => x.id === e.benefitId)!;
+          entries.map((t, i) => {
+            const acc = accountById[t.accountId];
             return (
-              <View key={e.id}>
+              <View key={t.id}>
                 {i > 0 ? <Divider /> : null}
                 <TransactionRow
-                  icon={(e.kind === "credit" ? "arrow-down-circle-outline" : b.icon) as IconName}
-                  iconColor={b.color}
-                  title={e.description}
-                  subtitle={`${b.name.replace("Alelo ", "")} · ${dayLabel(e.date)}`}
-                  amount={e.kind === "credit" ? e.amount : -e.amount}
-                  onLongPress={() => confirmRemove(e.id, e.description)}
+                  icon={t.amount > 0 ? "arrow-down-circle-outline" : ICONS[t.accountId] ?? "ticket-outline"}
+                  iconColor={accountColor(acc)}
+                  title={t.description}
+                  subtitle={`${accountLabel(acc)} · ${dayLabel(t.date)}`}
+                  amount={t.amount}
+                  onLongPress={() => confirmRemove(t)}
                 />
               </View>
             );
@@ -100,5 +136,5 @@ const styles = StyleSheet.create({
   },
   actionText: { fontSize: 15, fontWeight: "700" },
   tip: { fontSize: 12, color: colors.textSubtle, marginBottom: spacing.sm, marginTop: -4 },
-  empty: { textAlign: "center", color: colors.textMuted, paddingVertical: spacing.xl },
+  empty: { textAlign: "center", color: colors.textMuted, padding: spacing.xl },
 });
