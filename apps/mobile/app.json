@@ -6,7 +6,10 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
-      "package": "br.com.meusgastos.app"
+      "package": "br.com.meusgastos.app",
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -22,6 +25,17 @@
       "expo-sqlite",
       "expo-sharing"
     ],
-    "scheme": "meusgastos"
+    "scheme": "meusgastos",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "cc7c7049-2de6-4dab-9262-6d65d3d176ed"
+      }
+    },
+    "owner": "drjohnborges"
   }
 }

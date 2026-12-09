@@ -1,9 +1,14 @@
 # Meus Gastos
 
-App privado de financas pessoais. Plano e status em [docs/PLANO.md](docs/PLANO.md).
+App privado de financas pessoais. Plano e status em [docs/PLANO.md](docs/PLANO.md);
+como foi construido em [docs/CONSTRUCAO.md](docs/CONSTRUCAO.md).
+
+O app roda **sozinho no celular** (banco SQLite local, sync direto com a Pluggy, backup
+criptografado). O PC so serve para desenvolver e para configurar o celular (`npm run pair`).
 
 - `apps/mobile`: app Expo / React Native.
-- `apps/api`: API Node.js (Fastify) que guarda as credenciais e fala com a Pluggy.
+- `packages/core`: toda a logica (banco, sync, calculos), usada pelo app e pela API.
+- `apps/api`: API Fastify e scripts do PC (pair, backup, restore); opcional no uso diario.
 - `packages/shared`: tipos compartilhados.
 
 ## Configurar
@@ -24,7 +29,7 @@ Preencha no `.env`: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID
 ```powershell
 npm run pluggy:check       # testa a conexao com os bancos
 npm run sync               # sincroniza a Pluggy com o banco local (data/meus-gastos.db)
-npm run pair               # QR code para configurar o app (endereco da API + token)
+npm run pair               # QR code para configurar o app (credenciais da Pluggy + dados atuais)
 npm run dev:api            # API em http://127.0.0.1:3000
 npm run dev:mobile         # app
 npm test

@@ -1,3 +1,5 @@
+> **Nao usado.** O projeto passou a rodar tudo no celular (ver docs/CONSTRUCAO.md). Guardado como referencia.
+
 # Servidor na Hetzner
 
 A API roda 24h numa VM da Hetzner (CAX11, ~€4/mes), **sem nenhuma porta aberta na internet**:

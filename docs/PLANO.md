@@ -14,7 +14,7 @@ App privado de financas pessoais: Bradesco e Nubank via Pluggy (Open Finance), A
 - [x] 3. Alelo: vales como contas BENEFIT com lancamento manual na API (a Alelo nao esta no Open Finance nem exporta extrato, entao nao ha CSV)
 - [x] 4. App ligado na API via Tailscale: inicio (investido em destaque), transacoes, cartoes, vales. Orcamento fica para a fase 5
 - [x] 5. Grupos de categoria com correcao manual e regras, meta de economia com historico, recorrencias, transferencias internas (orcamento por categoria ficou de fora por escolha)
-- [ ] 6. Hospedagem (Hetzner CAX11), Tailscale, HTTPS e backup criptografado — ver docs/DEPLOY.md
+- [x] 6. Local-first: o app roda sozinho no celular (SQLite local, sync direto com a Pluggy, backup criptografado) e e instalado por APK (EAS). Servidor descartado (Oracle exigiu CNPJ; Hetzner e pago). Historia completa em docs/CONSTRUCAO.md
 
 ## Seguranca
 
